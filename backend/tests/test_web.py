@@ -1,10 +1,13 @@
 import importlib
+import threading
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 from app.core.config import sqlalchemy_url
-from app.core.web import add_security_headers, serve_frontend
+from app.core.web import add_security_headers
+
+from .conftest import needs_db
 
 
 def test_database_url_from_hosts():
@@ -26,39 +29,85 @@ def test_railway_counts_as_online(monkeypatch):
         importlib.reload(config)
 
 
-def make_site(tmp_path, site="adresa.ba"):
-    (tmp_path / "assets").mkdir()
-    (tmp_path / "index.html").write_text("<html>app</html>")
-    (tmp_path / "assets" / "app.js").write_text("console.log(1)")
-    (tmp_path.parent / "secret.txt").write_text("no")
+def headers_for(site):
     app = FastAPI()
     add_security_headers(app, site)
 
-    @app.get("/api/thing")
-    def thing():
-        return {"ok": True}
+    @app.get("/x")
+    def x():
+        return {}
 
-    serve_frontend(app, str(tmp_path))
-    return TestClient(app)
-
-
-def test_serves_app_pages_and_assets(tmp_path):
-    c = make_site(tmp_path)
-    r = c.get("/oglas/5")
-    assert r.status_code == 200 and "app" in r.text and r.headers["cache-control"] == "no-cache"
-    r = c.get("/assets/app.js")
-    assert r.status_code == 200 and "immutable" in r.headers["cache-control"]
-    assert c.get("/api/thing").json() == {"ok": True}
-    assert c.get("/api/missing").status_code == 404
-    assert "no" != c.get("/../secret.txt").text
-    assert c.get("/%2e%2e/secret.txt").text != "no"
+    return TestClient(app).get("/x").headers
 
 
-def test_security_headers(tmp_path):
-    r = make_site(tmp_path).get("/")
-    assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
-    assert r.headers["x-frame-options"] == "DENY"
-    assert r.headers["strict-transport-security"] == "max-age=31536000"
-    (tmp_path / "x").mkdir()
-    local = make_site(tmp_path / "x", "localhost")
-    assert "strict-transport-security" not in local.get("/").headers
+def test_security_headers():
+    h = headers_for("adresa.ba")
+    assert "frame-ancestors 'none'" in h["content-security-policy"]
+    assert h["x-frame-options"] == "DENY"
+    assert h["strict-transport-security"] == "max-age=31536000"
+    assert "strict-transport-security" not in headers_for("localhost")
+
+
+def test_client_ip_header(monkeypatch):
+    from app.core import ratelimit
+    app = FastAPI()
+
+    @app.get("/ip")
+    def ip(request: Request):
+        return ratelimit.client_ip(request)
+
+    c = TestClient(app)
+    monkeypatch.setattr(ratelimit, "CLIENT_IP_HEADER", "")
+    assert c.get("/ip", headers={"X-Real-IP": "1.2.3.4"}).json() == "testclient"
+    monkeypatch.setattr(ratelimit, "CLIENT_IP_HEADER", "X-Real-IP")
+    assert c.get("/ip", headers={"X-Real-IP": "1.2.3.4"}).json() == "1.2.3.4"
+    assert c.get("/ip").json() == "testclient"
+
+
+@needs_db
+def test_limit_is_shared_and_holds_under_parallel_calls(client):
+    """The count lives in the database, so two limit objects (two replicas) share it, and parallel
+    calls can't get past it."""
+    from app.core.ratelimit import RateLimit
+    a, b = RateLimit("test", 5, 60), RateLimit("test", 5, 60)
+    a.reset()
+    results = []
+    threads = [threading.Thread(target=lambda i=i: results.append((a if i % 2 else b).allow("9.9.9.9")))
+               for i in range(12)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert results.count(True) == 5
+    assert a.allow("8.8.8.8")  # other visitors are not affected
+    a.reset()
+
+
+@needs_db
+def test_replicas_starting_together(client):
+    """Four app start-ups at the same moment (like four replicas): all succeed, one admin, one secret."""
+    from sqlalchemy import func, select
+
+    from app.core.database import SessionLocal
+    from app.models import AppSetting, User
+
+    from .conftest import make_client, wipe_database
+    wipe_database()
+    errors = []
+
+    def start():
+        try:
+            with make_client() as c:
+                assert c.get("/healthz").status_code == 200
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+
+    threads = [threading.Thread(target=start) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(User).where(User.role == "admin")) == 1
+        assert db.scalar(select(func.count()).select_from(AppSetting).where(AppSetting.key == "session_secret")) == 1

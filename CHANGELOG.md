@@ -7,9 +7,15 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 ## [Unreleased]
 
 ### Added
-- Railway hosting: a root `Dockerfile` builds one image where the backend also serves the React
-  app with the same security headers as Caddy. It reads Railway's `PORT` and `DATABASE_URL`
-  (`postgresql://` is accepted), and the startup safety checks always run on Railway.
+- Railway hosting as separate services: a frontend (Caddy serving the React app, `/api` forwarded
+  over the private network and spread over all backend replicas) and a backend that can scale to
+  several replicas. The backend reads `PORT`, accepts `postgresql://` database URLs, and always runs
+  its safety checks on Railway.
+
+### Changed
+- Speed limits are counted in the database, so they hold across backend replicas.
+- Start-up (migrations, admin account, signing secret, demo listings) runs one replica at a time.
+- The backend sends the security headers too, not only Caddy.
 
 ## [0.1.0-beta] - 2026-12-08
 

@@ -2,13 +2,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from .core.auth import ensure_admin, load_secret, require_app_header
-from .core.config import ADMIN_PASSWORD, DATABASE_URL, SEED_DEMO, SITE_ADDRESS, STATIC_DIR
-from .core.database import SessionLocal
+from .core.config import ADMIN_PASSWORD, DATABASE_URL, SEED_DEMO, SITE_ADDRESS
+from .core.database import SessionLocal, engine
 from .core.migrations import upgrade_database
+from .core.ratelimit import prune_rate_hits
 from .core.safety import check_setup
-from .core.web import add_security_headers, serve_frontend
+from .core.web import add_security_headers
 from .routers import auth, favorites, leads, listings, viewings
 from .services.errors import ServiceError
 from .services.seed import seed_demo
@@ -16,16 +18,28 @@ from .services.viewings import prune_old_blocks
 from .version import __version__
 
 
+STARTUP_LOCK = 7_001_002  # any fixed number, the same in every replica
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     check_setup(DATABASE_URL, SITE_ADDRESS, ADMIN_PASSWORD)
-    upgrade_database()
-    with SessionLocal() as db:
-        load_secret(db)
-        ensure_admin(db)
-        if SEED_DEMO:
-            seed_demo(db)
-        prune_old_blocks(db)
+    # Several replicas may start at once: one at a time migrates, creates the admin, the signing
+    # secret and the demo listings; the others wait, then find it all done.
+    with engine.connect() as lock:
+        lock.execute(text("SELECT pg_advisory_lock(:k)"), {"k": STARTUP_LOCK})
+        try:
+            upgrade_database()
+            with SessionLocal() as db:
+                load_secret(db)
+                ensure_admin(db)
+                if SEED_DEMO:
+                    seed_demo(db)
+                prune_old_blocks(db)
+            prune_rate_hits()
+        finally:
+            lock.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": STARTUP_LOCK})
+            lock.commit()
     yield
 
 
@@ -55,6 +69,3 @@ def version():
 for module in (auth, listings, favorites, leads, viewings):
     app.include_router(module.router, dependencies=[Depends(require_app_header)])
 
-# The single-image (Railway) build serves the React app too. Registered last, so /api and /healthz win.
-if STATIC_DIR:
-    serve_frontend(app, STATIC_DIR)

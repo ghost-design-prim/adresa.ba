@@ -6,18 +6,18 @@ from ..core.auth import end_session, optional_user, start_session
 from ..core.config import ADMIN_EMAIL
 from ..core.database import get_db
 from ..core.passwords import burn_time, hash_password, verify_password
-from ..core.ratelimit import RateLimit
+from ..core.ratelimit import RateLimit, client_ip
 from ..models.user import USER, User
 from ..schemas import LoginIn, RegisterIn, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 # 20 tries per 10 minutes per address, for login and register together.
-sign_in_limit = RateLimit(max_calls=20, per_seconds=10 * 60)
+sign_in_limit = RateLimit("sign_in", max_calls=20, per_seconds=10 * 60)
 
 
 def _slow_down(request: Request) -> None:
-    if not sign_in_limit.allow(request.client.host if request.client else "unknown"):
+    if not sign_in_limit.allow(client_ip(request)):
         raise HTTPException(429, "Previše pokušaja. Pokušaj ponovo za nekoliko minuta.")
 
 

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import admin_only, optional_user
 from ..core.database import get_db
-from ..core.ratelimit import RateLimit
+from ..core.ratelimit import RateLimit, client_ip
 from ..models import User
 from ..schemas import BlockIn, BlockOut, MyViewingsIn, SlotsOut, ViewingCancelIn, ViewingIn, ViewingOut
 from ..schemas.common import LocalTime
@@ -14,7 +14,7 @@ from ..services import viewings as service
 router = APIRouter(prefix="/api", tags=["viewings"])
 ADMIN = [Depends(admin_only)]
 
-booking_limit = RateLimit(max_calls=15, per_seconds=10 * 60)
+booking_limit = RateLimit("bookings", max_calls=15, per_seconds=10 * 60)
 
 
 @router.get("/viewings/slots", response_model=SlotsOut)
@@ -25,7 +25,7 @@ def slots(db: Session = Depends(get_db)):
 @router.post("/viewings", response_model=ViewingCreated, status_code=201)
 def book(data: ViewingIn, request: Request, user: User | None = Depends(optional_user),
          db: Session = Depends(get_db)):
-    if not booking_limit.allow(request.client.host if request.client else "unknown"):
+    if not booking_limit.allow(client_ip(request)):
         raise HTTPException(429, "Previše pokušaja. Pokušaj ponovo za nekoliko minuta.")
     return service.book(db, data, user)
 

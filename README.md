@@ -12,7 +12,6 @@ architecture as fiki-rentals-app, without Google sign-in for now.
 ## What's inside
 
 ```
-Dockerfile  one image with the whole site, for Railway (Docker Compose doesn't use it)
 backend/    FastAPI + SQLAlchemy + Alembic (Python 3.12)
   app/core       config, database, migrations, password hashing, sessions, rate limits, startup safety checks
   app/models     users, listings, photos, favorites, leads (messages), viewings, blocked slots, app settings
@@ -23,7 +22,8 @@ backend/    FastAPI + SQLAlchemy + Alembic (Python 3.12)
 frontend/   React 19 + react-router 7 + Vite
   src/pages      one component per original page (Homepage, Pretraga, Oglas, Prodaj, Kontakt, ...)
   src/styles     each page's original CSS, loaded only while that page is open
-  Caddyfile      HTTPS, security headers, /api proxy to the backend
+  Caddyfile      HTTPS, security headers, /api proxy to the backend (Docker Compose)
+  Caddyfile.railway  the same for Railway: plain HTTP on $PORT, /api spread over all backend replicas
 deploy/     server hardening, low-memory tweaks, ship script and a step-by-step server guide
 ```
 
@@ -122,31 +122,66 @@ There are two ways:
 
 ### Railway
 
-On Railway the site runs as **one service**, built from the root `Dockerfile`. The backend serves
-the API and the React app, and sends the same security headers that Caddy sends in the Compose
-setup. Railway provides HTTPS and the database. Photos are stored in the database, so no volume
+On Railway the site runs as **three services** in one project:
+
+```
+visitor ──https──▶ frontend (Caddy: React app + security headers)
+                      │  /api/*, over Railway's private network, spread over all replicas
+                      ▼
+                   backend (FastAPI) × as many replicas as you like
+                      │
+                      ▼
+                   Postgres
+```
+
+Only the frontend has a public address. The site and the API stay on one address, so sign-in
+cookies work exactly as they do locally. The backend can run several replicas: speed limits are
+counted in the database, and the replicas take turns at start-up (migrations, admin account, demo
+listings), so they never trip over each other. Photos are stored in the database, so no volume
 is needed.
 
-1. In Railway, create a **New Project → Deploy from GitHub repo** and pick `adresa.ba`. Railway
-   finds the `Dockerfile` at the root and builds it.
-2. In the same project, add **+ New → Database → PostgreSQL**.
-3. Open the web service's **Variables** and add:
+**1. Postgres.** Add it with **+ New → Database → PostgreSQL** (skip this if you already have it).
 
-   | Variable | Value |
-   |---|---|
-   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (a reference to the database; use your database service's name if it isn't "Postgres") |
-   | `ADMIN_EMAIL` | the admin's email |
-   | `ADMIN_PASSWORD` | a long random password (`openssl rand -base64 24`). A weak one stops the app from starting |
-   | `SEED_DEMO` | `true` while testing with demo listings, `false` for the real launch |
-   | `SITE_ADDRESS` | optional: your own domain, e.g. `adresa.ba`. Without it the Railway domain is used |
+**2. Backend service.** Click **+ New → GitHub Repo → adresa.ba**, rename the service to `backend`,
+and set:
 
-4. Under **Settings → Networking**, click **Generate Domain** (or add your own domain and set the
-   DNS record Railway shows you).
-5. Under **Settings → Deploy**, set the **Healthcheck Path** to `/healthz`, and keep **1 replica**.
-   The rate limits are kept in memory, and the database is migrated when the app starts.
+- **Settings → Source → Root Directory:** `/backend`
+- **Settings → Deploy → Healthcheck Path:** `/healthz`
+- **Settings → Networking:** no public domain. The backend is reached only through the frontend.
+- **Variables:**
 
-Every push to `main` then deploys automatically. Railway's PostgreSQL has backups you can turn on
-in the database's settings.
+  | Variable | Value |
+  |---|---|
+  | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (use your database service's name if it isn't "Postgres") |
+  | `ADMIN_EMAIL` | the admin's email |
+  | `ADMIN_PASSWORD` | a long random password (`openssl rand -base64 24`). A weak one stops the app from starting |
+  | `SEED_DEMO` | `true` while testing with demo listings, `false` for the real launch |
+  | `PORT` | `8000` |
+  | `CLIENT_IP_HEADER` | `X-Real-IP` (Railway's edge puts the visitor's address there, for the speed limits) |
+  | `SITE_ADDRESS` | your public address, e.g. `adresa.ba` or the frontend's `xxx.up.railway.app` |
+
+- **Scaling:** under **Settings → Deploy → Replicas**, set as many as you need.
+
+**3. Frontend service.** Click **+ New → GitHub Repo → adresa.ba** again, rename it to `frontend`,
+and set:
+
+- **Settings → Source → Root Directory:** `/frontend`
+- **Settings → Deploy → Healthcheck Path:** `/`
+- **Settings → Networking → Generate Domain**, or add your own domain and set the DNS record
+  Railway shows you
+- **Variables:**
+
+  | Variable | Value |
+  |---|---|
+  | `BACKEND_HOST` | `${{backend.RAILWAY_PRIVATE_DOMAIN}}` |
+  | `BACKEND_PORT` | `${{backend.PORT}}` |
+
+The frontend sees that it runs on Railway and uses `Caddyfile.railway` by itself.
+
+**4. Deploys.** Every push to `main` redeploys both services. To deploy only the service that
+changed, set **Settings → Source → Watch Paths** to `/backend/**` on the backend and
+`/frontend/**` on the frontend. Railway's PostgreSQL can make backups: turn them on in the
+database's settings.
 
 ## Notes
 

@@ -6,5 +6,8 @@ COPY . ./
 RUN npm run build
 
 FROM caddy:2-alpine
-COPY Caddyfile /etc/caddy/Caddyfile
+COPY Caddyfile Caddyfile.railway security-headers.caddy /etc/caddy/
 COPY --from=build /frontend/dist /srv
+# On Railway (it sets RAILWAY_ENVIRONMENT_NAME) use Caddyfile.railway, otherwise the Docker Compose
+# Caddyfile. CADDYFILE=<name> picks one by hand.
+CMD ["sh", "-c", "f=${CADDYFILE:-$([ -n \"$RAILWAY_ENVIRONMENT_NAME$RAILWAY_ENVIRONMENT_ID\" ] && echo Caddyfile.railway || echo Caddyfile)}; exec caddy run --config /etc/caddy/$f --adapter caddyfile"]

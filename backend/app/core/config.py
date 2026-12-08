@@ -27,9 +27,9 @@ SITE_ADDRESS = (
     or ("railway" if ON_RAILWAY else "localhost")
 )
 
-# The built React app. When set (the single-image Railway build), the backend serves the site
-# itself, with the same headers Caddy adds in the Docker Compose setup.
-STATIC_DIR = os.environ.get("STATIC_DIR", "").strip()
+# Behind a proxy that sets the visitor's address in a header (Railway's edge sets X-Real-IP), name
+# that header here so speed limits count per visitor. Leave empty when the backend is reachable directly.
+CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "").strip()
 
 # The admin account. It is created (or its password reset) at every start, so you can never lock yourself out.
 ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "").strip().lower()

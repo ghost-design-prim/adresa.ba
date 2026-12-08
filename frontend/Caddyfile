@@ -2,20 +2,7 @@
 	default_sni {$DEFAULT_SNI}
 }
 
-(security_headers) {
-	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
-		Cross-Origin-Opener-Policy "same-origin"
-		-Server
-	}
-
-	@online not host localhost
-	header @online Strict-Transport-Security "max-age=31536000"
-}
+import security-headers.caddy
 
 {$SITE_ADDRESS:localhost} {$LAN_IP} {
 	encode zstd gzip
@@ -41,11 +28,5 @@
 		}
 	}
 
-	handle {
-		header /assets/* Cache-Control "public, max-age=31536000, immutable"
-
-		root * /srv
-		try_files {path} /index.html
-		file_server
-	}
+	import static_site
 }

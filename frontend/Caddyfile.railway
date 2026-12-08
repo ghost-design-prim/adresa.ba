@@ -1,0 +1,52 @@
+# The frontend service on Railway. Railway's edge provides HTTPS and sends plain HTTP to $PORT.
+# Caddy serves the React app and forwards /api to the backend service over Railway's private
+# network, spreading requests over all backend replicas. The site and the API share one address,
+# so the session cookie works as it does locally.
+#
+# Variables (set on the frontend service):
+#   BACKEND_HOST  the backend's private name, e.g. ${{backend.RAILWAY_PRIVATE_DOMAIN}}
+#   BACKEND_PORT  the port the backend listens on, e.g. ${{backend.PORT}}
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+import security-headers.caddy
+
+(backend) {
+	reverse_proxy {
+		# every replica's address, looked up again every few seconds as replicas come and go
+		dynamic a {$BACKEND_HOST:backend.railway.internal} {$BACKEND_PORT:8000} {
+			refresh 5s
+		}
+		lb_policy round_robin
+		lb_retries 2
+		lb_try_duration 10s
+		fail_duration 10s
+		header_up X-Forwarded-Proto https
+	}
+}
+
+:{$PORT:8080} {
+	encode zstd gzip
+
+	import security_headers
+
+	# listing photos are uploaded several at a time, at full resolution
+	handle /api/listings/*/photos {
+		request_body {
+			max_size 300MB
+		}
+		import backend
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 20MB
+		}
+		import backend
+	}
+
+	import static_site
+}

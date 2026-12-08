@@ -3,19 +3,19 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import admin_only
 from ..core.database import get_db
-from ..core.ratelimit import RateLimit
+from ..core.ratelimit import RateLimit, client_ip
 from ..schemas import LeadIn, LeadOut, LeadPatch
 from ..services import leads as service
 
 router = APIRouter(prefix="/api/leads", tags=["leads"])
 ADMIN = [Depends(admin_only)]
 
-lead_limit = RateLimit(max_calls=10, per_seconds=10 * 60)
+lead_limit = RateLimit("leads", max_calls=10, per_seconds=10 * 60)
 
 
 @router.post("", status_code=201)
 def create_lead(data: LeadIn, request: Request, db: Session = Depends(get_db)):
-    if not lead_limit.allow(request.client.host if request.client else "unknown"):
+    if not lead_limit.allow(client_ip(request)):
         raise HTTPException(429, "Previše poruka zaredom. Pokušaj ponovo za nekoliko minuta.")
     service.create_lead(db, data)
     return {"ok": True}
