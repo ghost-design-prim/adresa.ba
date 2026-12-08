@@ -1,0 +1,46 @@
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from .core.auth import ensure_admin, load_secret, require_app_header
+from .core.config import ADMIN_PASSWORD, DATABASE_URL, SEED_DEMO, SITE_ADDRESS
+from .core.database import SessionLocal
+from .core.migrations import upgrade_database
+from .core.safety import check_setup
+from .routers import auth, favorites, leads, listings, viewings
+from .services.errors import ServiceError
+from .services.seed import seed_demo
+from .services.viewings import prune_old_blocks
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    check_setup(DATABASE_URL, SITE_ADDRESS, ADMIN_PASSWORD)
+    upgrade_database()
+    with SessionLocal() as db:
+        load_secret(db)
+        ensure_admin(db)
+        if SEED_DEMO:
+            seed_demo(db)
+        prune_old_blocks(db)
+    yield
+
+
+app = FastAPI(title="Adresa", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.exception_handler(ServiceError)
+def service_error(request: Request, exc: ServiceError):
+    return JSONResponse({"detail": exc.message}, status_code=exc.status_code)
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+# Every change needs the X-Requested-With header (CSRF protection). Which addresses need
+# sign-in or the admin role is declared on each route (see routers/ and tests/test_auth.py).
+for module in (auth, listings, favorites, leads, viewings):
+    app.include_router(module.router, dependencies=[Depends(require_app_header)])

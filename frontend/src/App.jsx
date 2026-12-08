@@ -1,0 +1,79 @@
+import { useEffect, useLayoutEffect } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import Admin from "./pages/Admin.jsx";
+import Homepage from "./pages/Homepage.jsx";
+import Kontakt from "./pages/Kontakt.jsx";
+import NotFound from "./pages/NotFound.jsx";
+import Oglas from "./pages/Oglas.jsx";
+import ONama from "./pages/ONama.jsx";
+import Postavke from "./pages/Postavke.jsx";
+import Pretraga from "./pages/Pretraga.jsx";
+import Prijava from "./pages/Prijava.jsx";
+import Prodaj from "./pages/Prodaj.jsx";
+import Provizija from "./pages/Provizija.jsx";
+import Razgledi from "./pages/Razgledi.jsx";
+import Sacuvano from "./pages/Sacuvano.jsx";
+
+// Old links to the static HTML pages keep working.
+const LEGACY = {
+  "/Adresa-Homepage.html": "/", "/Adresa-Pretraga.html": "/pretraga", "/Adresa-Prodaj.html": "/prodaj",
+  "/Adresa-O-Nama.html": "/o-nama", "/Adresa-Kontakt.html": "/kontakt", "/Adresa-Provizija.html": "/provizija",
+  "/Adresa-Prijava.html": "/prijava", "/Adresa-Admin.html": "/admin", "/Adresa-Sacuvano.html": "/sacuvano",
+  "/Adresa-Razgledi.html": "/razgledi", "/Adresa-Postavke.html": "/postavke",
+};
+
+function LegacyOglas() {
+  const { search } = useLocation();
+  const p = new URLSearchParams(search);
+  if (p.get("new") === "1") return <Navigate to="/oglas/novi" replace />;
+  const id = p.get("id");
+  return <Navigate to={id ? `/oglas/${encodeURIComponent(id)}${p.get("edit") === "1" ? "?edit=1" : ""}` : "/pretraga"} replace />;
+}
+
+/** After each page change: fade back in, then go to the top (or to the #section in the link). */
+function PageChange() {
+  const { pathname, search, hash } = useLocation();
+  useLayoutEffect(() => {
+    document.body.classList.remove("page-exit");
+    if (hash) {
+      const el = document.getElementById(hash.slice(1));
+      if (el) { el.scrollIntoView(); return; }
+    }
+    window.scrollTo(0, 0);
+  }, [pathname, search, hash]);
+  useEffect(() => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  }, []);
+  return null;
+}
+
+export default function App() {
+  const { pathname } = useLocation();
+  return (
+    <>
+      <PageChange />
+      <div className="page-root" key={pathname}>
+        <Routes>
+          <Route path="/" element={<Homepage />} />
+          <Route path="/pretraga" element={<Pretraga />} />
+          <Route path="/oglas/novi" element={<Oglas isNew />} />
+          <Route path="/oglas/:id" element={<Oglas />} />
+          <Route path="/prodaj" element={<Prodaj />} />
+          <Route path="/o-nama" element={<ONama />} />
+          <Route path="/kontakt" element={<Kontakt />} />
+          <Route path="/provizija" element={<Provizija />} />
+          <Route path="/prijava" element={<Prijava />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/sacuvano" element={<Sacuvano />} />
+          <Route path="/razgledi" element={<Razgledi />} />
+          <Route path="/postavke" element={<Postavke />} />
+          <Route path="/Adresa-Oglas.html" element={<LegacyOglas />} />
+          {Object.entries(LEGACY).map(([from, to]) => (
+            <Route key={from} path={from} element={<Navigate to={to + window.location.search} replace />} />
+          ))}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </div>
+    </>
+  );
+}

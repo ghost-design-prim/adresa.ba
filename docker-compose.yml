@@ -1,0 +1,88 @@
+# SECURITY: only "frontend" has ports. Never add ports to db or backend (deploy/SERVER_SETUP.md, step 8).
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - effective_cache_size=128MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - max_connections=20
+      - -c
+      - autovacuum_max_workers=1
+      - -c
+      - max_worker_processes=2
+      - -c
+      - max_parallel_workers=0
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - jit=off
+    mem_limit: 256m
+    logging: *logging
+    environment:
+      POSTGRES_USER: adresa
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (see .env.example)}
+      POSTGRES_DB: adresa
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adresa -d adresa"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    image: adresa-backend:latest
+    restart: unless-stopped
+    mem_limit: 384m
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: Europe/Sarajevo
+      DATABASE_URL: postgresql+psycopg://adresa:${DB_PASSWORD:?Set DB_PASSWORD in .env (see .env.example)}@db:5432/adresa
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SEED_DEMO: ${SEED_DEMO:-true}
+
+  frontend:
+    build: ./frontend
+    image: adresa-frontend:latest
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *logging
+    depends_on:
+      - backend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      LAN_IP: ${LAN_IP:-}
+      DEFAULT_SNI: ${LAN_IP:-localhost}
+      GOMEMLIMIT: 100MiB
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:
