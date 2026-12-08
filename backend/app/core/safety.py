@@ -56,7 +56,7 @@ def check_setup(database_url: str, site_address: str, admin_password: str) -> No
         reason = weak_reason(admin_password)
         if reason:
             raise UnsafeSetup(
-                f"ADMIN_PASSWORD in .env is too weak to run online ({reason}). "
-                "Make a strong one with:  openssl rand -base64 24  and put it in .env as ADMIN_PASSWORD."
+                f"ADMIN_PASSWORD (in .env, or the Railway variables) is too weak to run online ({reason}). "
+                "Make a strong one with:  openssl rand -base64 24  and set it as ADMIN_PASSWORD."
             )
 

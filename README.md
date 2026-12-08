@@ -12,6 +12,7 @@ architecture as fiki-rentals-app, without Google sign-in for now.
 ## What's inside
 
 ```
+Dockerfile  one image with the whole site, for Railway (Docker Compose doesn't use it)
 backend/    FastAPI + SQLAlchemy + Alembic (Python 3.12)
   app/core       config, database, migrations, password hashing, sessions, rate limits, startup safety checks
   app/models     users, listings, photos, favorites, leads (messages), viewings, blocked slots, app settings
@@ -114,7 +115,38 @@ The test database is wiped on every run, so never point it at real data.
 
 ## Putting it online
 
-See [deploy/SERVER_SETUP.md](deploy/SERVER_SETUP.md).
+There are two ways:
+
+- **Railway** (easiest, managed): see below.
+- **Your own server** with Docker Compose and Caddy: see [deploy/SERVER_SETUP.md](deploy/SERVER_SETUP.md).
+
+### Railway
+
+On Railway the site runs as **one service**, built from the root `Dockerfile`. The backend serves
+the API and the React app, and sends the same security headers that Caddy sends in the Compose
+setup. Railway provides HTTPS and the database. Photos are stored in the database, so no volume
+is needed.
+
+1. In Railway, create a **New Project → Deploy from GitHub repo** and pick `adresa.ba`. Railway
+   finds the `Dockerfile` at the root and builds it.
+2. In the same project, add **+ New → Database → PostgreSQL**.
+3. Open the web service's **Variables** and add:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (a reference to the database; use your database service's name if it isn't "Postgres") |
+   | `ADMIN_EMAIL` | the admin's email |
+   | `ADMIN_PASSWORD` | a long random password (`openssl rand -base64 24`). A weak one stops the app from starting |
+   | `SEED_DEMO` | `true` while testing with demo listings, `false` for the real launch |
+   | `SITE_ADDRESS` | optional: your own domain, e.g. `adresa.ba`. Without it the Railway domain is used |
+
+4. Under **Settings → Networking**, click **Generate Domain** (or add your own domain and set the
+   DNS record Railway shows you).
+5. Under **Settings → Deploy**, set the **Healthcheck Path** to `/healthz`, and keep **1 replica**.
+   The rate limits are kept in memory, and the database is migrated when the app starts.
+
+Every push to `main` then deploys automatically. Railway's PostgreSQL has backups you can turn on
+in the database's settings.
 
 ## Notes
 

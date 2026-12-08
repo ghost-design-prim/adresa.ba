@@ -6,6 +6,11 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 
 ## [Unreleased]
 
+### Added
+- Railway hosting: a root `Dockerfile` builds one image where the backend also serves the React
+  app with the same security headers as Caddy. It reads Railway's `PORT` and `DATABASE_URL`
+  (`postgresql://` is accepted), and the startup safety checks always run on Railway.
+
 ## [0.1.0-beta] - 2026-12-08
 
 First beta: the Adresa design rebuilt as a working app.

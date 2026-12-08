@@ -4,8 +4,32 @@ from zoneinfo import ZoneInfo
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://adresa:adresa@localhost:5432/adresa")
-SITE_ADDRESS = os.environ.get("SITE_ADDRESS", "localhost").strip()
+
+
+def sqlalchemy_url(url: str) -> str:
+    """Hosts such as Railway give "postgresql://..." or "postgres://..."; SQLAlchemy needs the driver named."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+DATABASE_URL = sqlalchemy_url(
+    os.environ.get("DATABASE_URL", "").strip() or "postgresql+psycopg://adresa:adresa@localhost:5432/adresa"
+)
+
+# On Railway (any RAILWAY_* variable is set) the app is online even before SITE_ADDRESS is set,
+# so the startup safety checks always run there.
+ON_RAILWAY = any(key.startswith("RAILWAY_") for key in os.environ)
+SITE_ADDRESS = (
+    os.environ.get("SITE_ADDRESS", "").strip()
+    or os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+    or ("railway" if ON_RAILWAY else "localhost")
+)
+
+# The built React app. When set (the single-image Railway build), the backend serves the site
+# itself, with the same headers Caddy adds in the Docker Compose setup.
+STATIC_DIR = os.environ.get("STATIC_DIR", "").strip()
 
 # The admin account. It is created (or its password reset) at every start, so you can never lock yourself out.
 ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "").strip().lower()
