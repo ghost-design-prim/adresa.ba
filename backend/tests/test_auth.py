@@ -7,6 +7,7 @@ pytestmark = needs_db
 
 # Addresses anyone may use. Everything else under /api needs a signed-in user or the admin.
 PUBLIC = {
+    ("GET", "/api/version"),
     ("GET", "/api/listings"), ("GET", "/api/listings/{listing_id}"), ("GET", "/api/photos/{photo_id}"),
     ("GET", "/api/viewings/slots"), ("POST", "/api/viewings"), ("POST", "/api/viewings/mine"),
     ("POST", "/api/viewings/{viewing_id}/cancel"), ("POST", "/api/leads"),

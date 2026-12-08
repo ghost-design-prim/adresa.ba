@@ -1,5 +1,6 @@
 import Mark from "./Mark.jsx";
 import TLink from "./TLink.jsx";
+import { VERSION, versionLabel } from "../lib/version.js";
 
 const LINKS = [
   { key: "o-nama", to: "/o-nama", label: "O nama" },
@@ -25,7 +26,7 @@ export default function Footer({ active, brandLink = true }) {
           </div>
         </div>
         <div className="foot-bottom">
-          <span>© 2026 ADRESA — SARAJEVO</span>
+          <span>© 2026 ADRESA — SARAJEVO · <span title={`v${VERSION}`}>{versionLabel().toUpperCase()}</span></span>
           <span>NE POSJEDUJEMO NEKRETNINE · SAMO POVEZUJEMO</span>
         </div>
       </div>

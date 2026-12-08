@@ -12,6 +12,7 @@ from .routers import auth, favorites, leads, listings, viewings
 from .services.errors import ServiceError
 from .services.seed import seed_demo
 from .services.viewings import prune_old_blocks
+from .version import __version__
 
 
 @asynccontextmanager
@@ -27,7 +28,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Adresa", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Adresa", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.exception_handler(ServiceError)
@@ -38,6 +39,11 @@ def service_error(request: Request, exc: ServiceError):
 @app.get("/healthz")
 def healthz():
     return {"ok": True}
+
+
+@app.get("/api/version")
+def version():
+    return {"version": __version__}
 
 
 # Every change needs the X-Requested-With header (CSRF protection). Which addresses need

@@ -5,6 +5,10 @@ contact and "sell with us" forms, and an admin panel. The frontend is React (a p
 recreation of the Adresa HTML design). The backend is FastAPI with PostgreSQL. It uses the same
 architecture as fiki-rentals-app, without Google sign-in for now.
 
+**Version: 0.1.0-beta.** See [CHANGELOG.md](CHANGELOG.md) for what's in each version and
+[ROADMAP.md](ROADMAP.md) for the plan to 1.0. The version is shown in the site footer and at
+`/api/version`. Change it with `scripts/set-version.sh`.
+
 ## What's inside
 
 ```
