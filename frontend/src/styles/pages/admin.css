@@ -279,3 +279,23 @@
     body{animation:page-in .3s ease;}
   }
 
+
+  /* sign-in, no access, read-only note, team tab */
+  .gate{display:flex;justify-content:center;padding:70px 22px 90px;}
+  .gate-card{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:32px 30px 28px;text-align:center;box-shadow:0 24px 54px -30px #20191660;transition:background-color .45s ease, border-color .45s ease;}
+  .gate-card .mark{width:34px;height:34px;margin:0 auto 16px;}
+  .gate-card h1{font-family:'Bricolage Grotesque Variable','Bricolage Grotesque',sans-serif;font-weight:600;font-size:24px;margin:0 0 8px;}
+  .gate-card p{font-size:14px;color:var(--sub-ink);line-height:1.55;margin:0 0 20px;}
+  .gate-actions{display:flex;flex-direction:column;align-items:center;gap:12px;}
+  .google-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:100px;padding:11px 20px;font-weight:600;font-size:14px;cursor:pointer;transition:border-color .15s ease;}
+  .google-btn:hover{border-color:var(--bakar);}
+  .google-btn svg{flex:0 0 auto;}
+  .who{font-size:12.5px;color:var(--pepeo);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  @media (max-width:560px){.who{display:none;}}
+  .ro-note{font-size:13px;color:var(--sub-ink);background:var(--bg-deep);border-radius:10px;padding:9px 13px;margin:-4px 0 16px;}
+  .team-add{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+  .team-add .tool-search{flex:1 1 220px;}
+  .team-role{font-family:inherit;font-size:13.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:100px;padding:9px 12px;cursor:pointer;}
+  .team-err{background:#B85C341a;border:1px solid #B85C3455;color:var(--bakar);font-size:13px;border-radius:10px;padding:10px 13px;margin:0 0 14px;line-height:1.5;}
+  .team-actions{display:flex;align-items:center;gap:8px;}
+  .role-tag{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--pepeo);border:1px solid var(--line);border-radius:100px;padding:4px 10px;white-space:nowrap;}

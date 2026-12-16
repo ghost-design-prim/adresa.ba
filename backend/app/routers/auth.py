@@ -3,11 +3,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.auth import end_session, optional_user, start_session
-from ..core.config import ADMIN_EMAIL
 from ..core.database import get_db
 from ..core.passwords import burn_time, hash_password, verify_password
 from ..core.ratelimit import RateLimit, client_ip
-from ..models.user import USER, User
+from ..models.user import User
 from ..schemas import LoginIn, RegisterIn, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -44,11 +43,9 @@ def login(data: LoginIn, request: Request, response: Response, db: Session = Dep
 def register(data: RegisterIn, request: Request, response: Response, db: Session = Depends(get_db)):
     _slow_down(request)
     email = str(data.email).strip().lower()
-    if ADMIN_EMAIL and email == ADMIN_EMAIL:
-        raise HTTPException(409, "Ova adresa je rezervisana.")
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(409, "Račun s ovim emailom već postoji — prijavi se.")
-    user = User(email=email, name=data.name.strip(), role=USER, password_hash=hash_password(data.password))
+    user = User(email=email, name=data.name.strip(), password_hash=hash_password(data.password))
     db.add(user)
     db.commit()
     start_session(response, db, user)

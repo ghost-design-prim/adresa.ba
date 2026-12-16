@@ -19,4 +19,3 @@ class UserOut(BaseModel):
     id: int
     email: str
     name: str
-    role: str

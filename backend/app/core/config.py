@@ -31,10 +31,11 @@ SITE_ADDRESS = (
 # that header here so speed limits count per visitor. Leave empty when the backend is reachable directly.
 CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "").strip()
 
-# The admin account. It is created (or its password reset) at every start, so you can never lock yourself out.
-ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "").strip().lower()
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
-ADMIN_NAME = os.environ.get("ADMIN_NAME", "Adresa Admin").strip()
+# Admin panel sign-in with Google. The client id and secret come from Google Cloud Console.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+# The owner: always has full access to the admin panel and can't be changed or removed in the app.
+OWNER_EMAIL = os.environ.get("OWNER_EMAIL", "").strip().lower()
 
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "")
 SESSION_DAYS = int(os.environ.get("SESSION_DAYS", 30))

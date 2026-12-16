@@ -3,7 +3,7 @@
 A real-estate site for Sarajevo: buy and rent listings, search, saved favorites, viewing bookings,
 contact and "sell with us" forms, and an admin panel. The frontend is React (a page-by-page
 recreation of the Adresa HTML design). The backend is FastAPI with PostgreSQL. It uses the same
-architecture as fiki-rentals-app, without Google sign-in for now.
+architecture as fiki-rentals-app. The admin panel signs in with Google, like fiki-rentals-app.
 
 **Version: 0.1.0-beta.** See [CHANGELOG.md](CHANGELOG.md) for what's in each version and
 [ROADMAP.md](ROADMAP.md) for the plan to 1.0. The version is shown in the site footer and at
@@ -40,7 +40,8 @@ deploy/     server hardening, low-memory tweaks, ship script and a step-by-step 
 | `/razgledi` | My booked viewings, with cancel |
 | `/prijava` | Sign in / register |
 | `/postavke` | Account settings (name, password) |
-| `/admin` | Admin: listings, messages, viewings, blocking times |
+| `/admin` | Admin (Google sign-in): listings, messages, viewings, blocking times, team |
+| `/admin/nema-pristupa` | Shown to Google accounts that aren't on the admin list |
 
 The old `Adresa-*.html` links redirect to the new paths.
 
@@ -53,9 +54,9 @@ cp .env.example .env        # the defaults are fine locally
 docker compose up -d --build
 ```
 
-Open https://localhost (accept the local certificate once). Sign in at **Prijava** with
-`ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env` to get the admin panel. With `SEED_DEMO=true` an empty
-database is filled with the 21 demo listings from the design.
+Open https://localhost (accept the local certificate once). The admin panel is at
+https://localhost/admin and needs Google sign-in: see [Admin panel sign-in](#admin-panel-sign-in).
+With `SEED_DEMO=true` an empty database is filled with the 21 demo listings from the design.
 
 ### Without Docker (development)
 
@@ -66,7 +67,7 @@ createdb adresa                                # or any Postgres you have
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 DATABASE_URL=postgresql+psycopg://user:pass@localhost/adresa \
-ADMIN_EMAIL=admin@adresa.ba ADMIN_PASSWORD=vidik2026 COOKIE_SECURE=false \
+OWNER_EMAIL=you@gmail.com GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... COOKIE_SECURE=false \
 uvicorn app.main:app --reload
 # frontend (another terminal)
 cd frontend && npm install && npm run dev      # http://localhost:5173, proxies /api to :8000
@@ -86,7 +87,7 @@ The test database is wiped on every run, so never point it at real data.
 - **Accounts.** Email and password. Passwords are hashed with scrypt, and must be at least 8
   characters. Sessions are a signed cookie (HttpOnly, Secure, SameSite=Lax). The signing secret
   is generated once and kept in the database. Changing a password signs out the other sessions.
-  The admin account is created and updated from `ADMIN_EMAIL` / `ADMIN_PASSWORD` at startup.
+  These are the site's visitor accounts. The admin panel has its own Google sign-in (below).
 - **Favorites.** Visitors' favorites are kept in the browser. On sign-in they are merged into
   the account.
 - **Viewings.** 45-minute slots in Sarajevo time. Monday to Friday 9:00–19:00, weekends
@@ -100,15 +101,71 @@ The test database is wiped on every run, so never point it at real data.
   are uploaded there, reordered (the first is the cover) and deleted. They are stored in the
   database, resized to at most 3840 px (4K), and served with long caching.
 - **Protection.** Every API call needs the `X-Requested-With` header (CSRF). Sign-in,
-  register, the public forms and bookings are rate limited. Online, the app refuses to start with a weak
-  database or admin password.
+  register, Google sign-in, the public forms and bookings are rate limited. Online, the app refuses to
+  start with a weak database password.
+
+## Admin panel sign-in
+
+The admin panel (`/admin`) is locked: you sign in with **Google**, and only Google accounts on the
+**team list** get in. Anyone else lands on a "Nema pristupa" (no access) page. You stay signed in for
+30 days. This is separate from the site's visitor accounts (Prijava), which use email and password.
+
+- **The owner**: your Gmail goes in `.env` as `OWNER_EMAIL`. That account is always the owner and
+  can't be changed or removed in the app, so you can never lock yourself out. To hand over
+  ownership, change `OWNER_EMAIL` on the server and restart: the old owner is taken off the list.
+- **Everyone else**: admin panel → **Tim** → type their Gmail, pick a role → **Dodaj**. No
+  invitation is sent: they just open `/admin` and sign in with that Google account. The role list
+  next to each person changes their role; the bin removes them and signs them out at once. Nobody
+  can change or remove themselves or the owner.
+
+| | Owner | Super admin | Admin |
+|---|---|---|---|
+| See listings, messages, viewings, blocked times, the team | yes | yes | yes |
+| Add, edit, delete listings and photos | yes | yes | no |
+| Mark messages done, delete them; cancel viewings; block times | yes | yes | no |
+| Add people, change roles, remove people | yes | yes | no |
+
+Roles are enforced in the backend (`app/core/auth.py`, `admin_only`): every admin address lets any
+team member look (GET) and only super admins and the owner change anything. Hiding the buttons in
+the app is only a convenience.
+
+### Set up Google sign-in (once, about 10 minutes)
+
+1. Open **https://console.cloud.google.com** and sign in with your Google account.
+2. At the top, click the project picker → **New project**. Name it `Adresa` → **Create**, then select it.
+3. In the search bar type **Google Auth Platform** and open it. Click **Get started**:
+   - App name: `Adresa`. User support email: your Gmail. **Next**.
+   - Audience: **External**. **Next**.
+   - Contact email: your Gmail. **Next**, tick the agreement, **Create**.
+4. Left menu **Audience** → **Publish app** → **Confirm**. (The app only asks Google for name and
+   email, so Google doesn't need to review it. Who gets in is decided by the team list.)
+5. Left menu **Clients** → **Create client**:
+   - Application type: **Web application**. Name: `Adresa web`.
+   - **Authorized redirect URIs** → **Add URI**, one per address you open the site on:
+     - `https://localhost/api/admin/auth/google/callback` (on your computer, Docker)
+     - `http://localhost:5173/api/admin/auth/google/callback` (development without Docker)
+     - `https://adresa.ba/api/admin/auth/google/callback` (online; or your `xxx.up.railway.app` address)
+   - **Create**.
+6. Copy the **Client ID** and **Client secret** into `.env` (or the Railway variables), together
+   with your Gmail. The secret is a password: never share it or put it on GitHub.
+   ```
+   GOOGLE_CLIENT_ID=1234567890-abc...apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=GOCSPX-...
+   OWNER_EMAIL=you@gmail.com
+   ```
+7. Restart (`docker compose up -d --build`), open **https://localhost/admin** and click
+   **Prijava s Google računom**.
+
+Google only signs in on addresses with a real name (`localhost` or a domain), **never on an IP
+address** like `https://192.168.1.20`.
 
 ## Configuration (`.env`)
 
 | Variable | Meaning |
 |---|---|
 | `DB_PASSWORD` | Postgres password. Online it must be long and random. |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The admin account. Online, use a long random password. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in for the admin panel (see below). |
+| `OWNER_EMAIL` | The owner's Gmail: always full access to the admin panel. |
 | `SEED_DEMO` | `true` fills an empty database with demo listings. Use `false` for a real launch. |
 | `SITE_ADDRESS` | `localhost`, or your domain online (Caddy gets the certificate). |
 | `LAN_IP` | Optional, to open the site from a phone on the same Wi-Fi. |
@@ -136,7 +193,7 @@ visitor ──https──▶ frontend (Caddy: React app + security headers)
 
 Only the frontend has a public address. The site and the API stay on one address, so sign-in
 cookies work exactly as they do locally. The backend can run several replicas: speed limits are
-counted in the database, and the replicas take turns at start-up (migrations, admin account, demo
+counted in the database, and the replicas take turns at start-up (migrations, owner, demo
 listings), so they never trip over each other. Photos are stored in the database, so no volume
 is needed.
 
@@ -153,8 +210,8 @@ and set:
   | Variable | Value |
   |---|---|
   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (use your database service's name if it isn't "Postgres") |
-  | `ADMIN_EMAIL` | the admin's email |
-  | `ADMIN_PASSWORD` | a long random password (`openssl rand -base64 24`). A weak one stops the app from starting |
+  | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from Google Cloud Console (see [Admin panel sign-in](#admin-panel-sign-in)) |
+  | `OWNER_EMAIL` | the owner's Gmail |
   | `SEED_DEMO` | `true` while testing with demo listings, `false` for the real launch |
   | `PORT` | `8000` |
   | `CLIENT_IP_HEADER` | `X-Real-IP` (Railway's edge puts the visitor's address there, for the speed limits) |
@@ -185,7 +242,8 @@ database's settings.
 
 ## Notes
 
-- Google sign-in (OAuth) is not added yet. Accounts use email and password.
+- Site accounts (saved listings, viewings) use email and password. Google sign-in is only for the
+  admin panel so far.
 - The CSP allows inline styles (`style-src 'unsafe-inline'`), because each page injects its
   original stylesheet. Scripts stay `'self'` only.
 - Changes from the original design: passwords need 8+ characters, the demo login hint was removed

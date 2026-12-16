@@ -154,7 +154,7 @@ def cancel(db: Session, viewing_id: int, user: User | None, token: str | None) -
     viewing = db.get(Viewing, viewing_id)
     if not viewing:
         raise NotFound("Razgled nije pronađen.")
-    owner = (user is not None and (viewing.user_id == user.id or user.role == "admin")) or \
+    owner = (user is not None and viewing.user_id == user.id) or \
         (token is not None and secrets.compare_digest(token, viewing.token))
     if not owner:
         raise NotFound("Razgled nije pronađen.")

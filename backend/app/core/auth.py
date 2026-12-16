@@ -1,7 +1,11 @@
-"""Sign-in with a signed session cookie (same design as fiki-rentals, with email + password instead of Google).
+"""Sign-in with signed session cookies (same design as fiki-rentals).
 
-The cookie holds a JWT signed with a secret the app makes on first start and keeps in the database.
-It is HttpOnly, Secure and SameSite=Lax. Every change (POST/PUT/PATCH/DELETE) also needs the
+Two separate sign-ins share this:
+  * site accounts (users) sign in with email + password, cookie `adresa_session`;
+  * the admin panel (staff) signs in with Google, cookie `adresa_admin`. See routers/admin_auth.py.
+
+Each cookie holds a JWT signed with a secret the app makes on first start and keeps in the database.
+They are HttpOnly, Secure and SameSite=Lax. Every change (POST/PUT/PATCH/DELETE) also needs the
 X-Requested-With header that only our own frontend sends (extra CSRF protection).
 """
 import secrets
@@ -12,12 +16,13 @@ from fastapi import Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models.user import ADMIN, AppSetting, User
-from .config import ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD, COOKIE_SECURE, SESSION_DAYS, SESSION_SECRET
+from ..models.staff import OWNER, RANK, SUPER_ADMIN, Staff
+from ..models.user import AppSetting, User
+from .config import COOKIE_SECURE, OWNER_EMAIL, SESSION_DAYS, SESSION_SECRET
 from .database import get_db
-from .passwords import hash_password, verify_password
 
 SESSION_COOKIE = "adresa_session"
+STAFF_COOKIE = "adresa_admin"
 CSRF_HEADER = "X-Requested-With"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -50,32 +55,49 @@ def unsign(token: str, typ: str) -> dict | None:
     return data if data.get("typ") == typ else None
 
 
+def set_cookie(response: Response, name: str, value: str, max_age: int, path: str = "/") -> None:
+    response.set_cookie(name, value, max_age=max_age, path=path, httponly=True, secure=COOKIE_SECURE, samesite="lax")
+
+
+def delete_cookie(response: Response, name: str, path: str = "/") -> None:
+    response.delete_cookie(name, path=path, httponly=True, secure=COOKIE_SECURE, samesite="lax")
+
+
 def start_session(response: Response, db: Session, user: User) -> None:
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
     # "gen" lets a password change sign out every other device.
     token = sign({"typ": "session", "sub": str(user.id), "gen": user.session_gen}, minutes=SESSION_DAYS * 24 * 60)
-    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_DAYS * 24 * 3600, path="/",
-                        httponly=True, secure=COOKIE_SECURE, samesite="lax")
+    set_cookie(response, SESSION_COOKIE, token, max_age=SESSION_DAYS * 24 * 3600)
 
 
 def end_session(response: Response) -> None:
-    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, secure=COOKIE_SECURE, samesite="lax")
+    delete_cookie(response, SESSION_COOKIE)
 
 
-def ensure_admin(db: Session) -> None:
-    """Create the admin from ADMIN_EMAIL / ADMIN_PASSWORD, or bring it back in line with them."""
-    if not (ADMIN_EMAIL and ADMIN_PASSWORD):
-        return
-    user = db.scalar(select(User).where(User.email == ADMIN_EMAIL))
-    if user is None:
-        user = User(email=ADMIN_EMAIL, name=ADMIN_NAME, role=ADMIN, password_hash=hash_password(ADMIN_PASSWORD))
-        db.add(user)
-    else:
-        user.role = ADMIN
-        if not verify_password(ADMIN_PASSWORD, user.password_hash):
-            user.password_hash = hash_password(ADMIN_PASSWORD)
-            user.session_gen += 1
+def start_staff_session(response: Response, db: Session, staff: Staff) -> None:
+    staff.last_login_at = datetime.now(timezone.utc)
+    db.commit()
+    token = sign({"typ": "staff", "sub": str(staff.id)}, minutes=SESSION_DAYS * 24 * 60)
+    set_cookie(response, STAFF_COOKIE, token, max_age=SESSION_DAYS * 24 * 3600)
+
+
+def end_staff_session(response: Response) -> None:
+    delete_cookie(response, STAFF_COOKIE)
+
+
+def ensure_owner(db: Session) -> None:
+    """OWNER_EMAIL from .env is always on the staff list as the owner. The owner can't be changed or
+    removed in the app: only by changing OWNER_EMAIL on the server and restarting, which also takes
+    the old owner off the list (and signs them out)."""
+    for old in db.scalars(select(Staff).where(Staff.role == OWNER, Staff.email != OWNER_EMAIL)):
+        db.delete(old)
+    if OWNER_EMAIL:
+        staff = db.scalar(select(Staff).where(Staff.email == OWNER_EMAIL))
+        if staff is None:
+            db.add(Staff(email=OWNER_EMAIL, role=OWNER))
+        else:
+            staff.role = OWNER
     db.commit()
 
 
@@ -100,7 +122,26 @@ def current_user(user: User | None = Depends(optional_user)) -> User:
     return user
 
 
-def admin_only(user: User = Depends(current_user)) -> User:
-    if user.role != ADMIN:
-        raise HTTPException(403, "Ovaj račun nema pristup admin panelu.")
-    return user
+def optional_staff(request: Request, db: Session = Depends(get_db)) -> Staff | None:
+    data = unsign(request.cookies.get(STAFF_COOKIE, ""), "staff")
+    if not data or not str(data.get("sub", "")).isdigit():
+        return None
+    staff = db.get(Staff, int(data["sub"]))
+    # Removing someone from the list deletes the row, which signs them out at once.
+    return staff if staff is not None and staff.role in RANK else None
+
+
+def can_change(staff: Staff) -> bool:
+    """Super admins and the owner can change things; admins can only look."""
+    return RANK.get(staff.role, 0) >= RANK[SUPER_ADMIN]
+
+
+def admin_only(request: Request, staff: Staff | None = Depends(optional_staff)) -> Staff:
+    """For every admin address: any staff member may look (GET), only super admins and the owner may
+    change anything (POST/PUT/PATCH/DELETE)."""
+    if staff is None:
+        # the header tells the frontend it's the admin sign-in that is missing, not the site account
+        raise HTTPException(401, "Prijavi se Google računom za pristup admin panelu.", headers={"X-Sign-In": "admin"})
+    if request.method not in SAFE_METHODS and not can_change(staff):
+        raise HTTPException(403, "Tvoja uloga (admin) može samo pregledati, ne i mijenjati.")
+    return staff

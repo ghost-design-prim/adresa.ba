@@ -4,14 +4,14 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from .core.auth import ensure_admin, load_secret, require_app_header
-from .core.config import ADMIN_PASSWORD, DATABASE_URL, SEED_DEMO, SITE_ADDRESS
+from .core.auth import ensure_owner, load_secret, require_app_header
+from .core.config import DATABASE_URL, SEED_DEMO, SITE_ADDRESS
 from .core.database import SessionLocal, engine
 from .core.migrations import upgrade_database
 from .core.ratelimit import prune_rate_hits
 from .core.safety import check_setup
 from .core.web import add_security_headers
-from .routers import auth, favorites, leads, listings, viewings
+from .routers import admin_auth, auth, favorites, leads, listings, staff, viewings
 from .services.errors import ServiceError
 from .services.seed import seed_demo
 from .services.viewings import prune_old_blocks
@@ -23,8 +23,8 @@ STARTUP_LOCK = 7_001_002  # any fixed number, the same in every replica
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    check_setup(DATABASE_URL, SITE_ADDRESS, ADMIN_PASSWORD)
-    # Several replicas may start at once: one at a time migrates, creates the admin, the signing
+    check_setup(DATABASE_URL, SITE_ADDRESS)
+    # Several replicas may start at once: one at a time migrates, sets up the owner, the signing
     # secret and the demo listings; the others wait, then find it all done.
     with engine.connect() as lock:
         lock.execute(text("SELECT pg_advisory_lock(:k)"), {"k": STARTUP_LOCK})
@@ -32,7 +32,7 @@ async def lifespan(app: FastAPI):
             upgrade_database()
             with SessionLocal() as db:
                 load_secret(db)
-                ensure_admin(db)
+                ensure_owner(db)
                 if SEED_DEMO:
                     seed_demo(db)
                 prune_old_blocks(db)
@@ -65,7 +65,7 @@ def version():
 
 
 # Every change needs the X-Requested-With header (CSRF protection). Which addresses need
-# sign-in or the admin role is declared on each route (see routers/ and tests/test_auth.py).
-for module in (auth, listings, favorites, leads, viewings):
+# sign-in or the admin panel is declared on each route (see routers/ and tests/test_auth.py).
+for module in (auth, admin_auth, staff, listings, favorites, leads, viewings):
     app.include_router(module.router, dependencies=[Depends(require_app_header)])
 

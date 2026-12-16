@@ -6,7 +6,7 @@ import PageLoader from "../components/PageLoader.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import TLink, { useTransitionNav } from "../components/TLink.jsx";
 import { api, photoUrl } from "../lib/api.js";
-import { useAuth } from "../lib/auth.jsx";
+import { ROLE_LABELS, useStaff } from "../lib/staff.jsx";
 import { buildMeta, MUN_LABEL, num, vidikCount } from "../lib/format.js";
 import { DAY_FULL, DAY_SHORT, addDays, dateOf, dm, fmtTime, todaySarajevo, weekday } from "../lib/time.js";
 import usePageStyle from "../lib/usePageStyle.js";
@@ -19,7 +19,7 @@ function fmtWhen(iso) {
 
 /* ---------------- listings tab ---------------- */
 
-function ListingsPanel({ listings, onChanged }) {
+function ListingsPanel({ listings, onChanged, ro }) {
   const go = useTransitionNav();
   const [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
@@ -33,16 +33,16 @@ function ListingsPanel({ listings, onChanged }) {
   return (
     <div className="wrap panel" id="panelListings">
       <div className="panel-tools">
-        <TLink className="cta-btn" to="/oglas/novi">+ Novi oglas</TLink>
+        {ro ? <span /> : <TLink className="cta-btn" to="/oglas/novi">+ Novi oglas</TLink>}
         <input className="tool-search" id="listSearch" type="search" placeholder="Pretraži oglase…" aria-label="Pretraži oglase"
           value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      <p className="hint tools-hint">Klik na oglas otvara uređivanje. Promjene se odmah vide na Pretrazi.</p>
+      <p className="hint tools-hint">{ro ? "Klik na oglas otvara njegovu stranicu." : "Klik na oglas otvara uređivanje. Promjene se odmah vide na Pretrazi."}</p>
       <div id="listingRows">
         {!listings.length && <div className="empty-state">Nema oglasa — dodaj prvi.</div>}
         {listings.length > 0 && !view.length && <div className="empty-state">Nema rezultata za “{q.trim()}”.</div>}
         {view.map((l) => (
-          <div className="row-card" key={l.id} onClick={(e) => { if (!e.target.closest("[data-act=del]")) go(`/oglas/${l.id}?edit=1`); }}>
+          <div className="row-card" key={l.id} onClick={(e) => { if (!e.target.closest("[data-act=del]")) go(ro ? `/oglas/${l.id}` : `/oglas/${l.id}?edit=1`); }}>
             <div className={"row-swatch " + l.photo}
               style={l.photos[0] ? { backgroundImage: `url(${photoUrl(l.photos[0].id)})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}></div>
             <div className="row-main">
@@ -50,10 +50,10 @@ function ListingsPanel({ listings, onChanged }) {
               <p className="row-sub">{l.deal === "najam" ? "NAJAM · " : ""}{MUN_LABEL[l.mun] || l.mun} · {buildMeta(l)} · VIDIK {vidikCount(l)}</p>
             </div>
             <span className="row-price">{fmt(l.price, l.deal)}</span>
-            <div className="row-actions">
+            {!ro && <div className="row-actions">
               <button className="icon-act" data-act="edit" aria-label="Uredi"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg></button>
               <button className="icon-act danger" data-act="del" aria-label="Obriši" onClick={() => del(l)}><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></svg></button>
-            </div>
+            </div>}
           </div>
         ))}
       </div>
@@ -63,7 +63,7 @@ function ListingsPanel({ listings, onChanged }) {
 
 /* ---------------- leads tab ---------------- */
 
-function LeadsPanel({ leads, onChanged }) {
+function LeadsPanel({ leads, onChanged, ro }) {
   const toggle = async (l) => { try { await api.patch(`/api/leads/${l.id}`, { done: !l.done }); onChanged(); } catch (e) { alert(e.message); } };
   const del = async (l) => { try { await api.del(`/api/leads/${l.id}`); onChanged(); } catch (e) { alert(e.message); } };
   return (
@@ -74,15 +74,17 @@ function LeadsPanel({ leads, onChanged }) {
           <div className={"lead-card" + (l.done ? " done" : "")} key={l.id}>
             <div className="lead-top"><span className="lead-src">{l.source}</span><span className="lead-time">{fmtWhen(l.created_at)}</span></div>
             {l.listing_addr && (l.listing_id
-              ? <TLink className="lead-listing" to={`/oglas/${l.listing_id}?edit=1`}><Mark className="" />{l.listing_addr}</TLink>
+              ? <TLink className="lead-listing" to={ro ? `/oglas/${l.listing_id}` : `/oglas/${l.listing_id}?edit=1`}><Mark className="" />{l.listing_addr}</TLink>
               : <span className="lead-listing"><Mark className="" />{l.listing_addr}</span>)}
             <p className="lead-name">{l.name}</p>
             <p className="lead-contact">{l.contact}</p>
             <p className="lead-info">{l.info}</p>
-            <div className="lead-actions">
-              <button className="mini-btn" onClick={() => toggle(l)}>{l.done ? "Vrati u aktivne" : "Riješeno ✓"}</button>
-              <button className="mini-btn" onClick={() => del(l)}>Obriši</button>
-            </div>
+            {ro ? (l.done && <p className="hint">Riješeno ✓</p>) : (
+              <div className="lead-actions">
+                <button className="mini-btn" onClick={() => toggle(l)}>{l.done ? "Vrati u aktivne" : "Riješeno ✓"}</button>
+                <button className="mini-btn" onClick={() => del(l)}>Obriši</button>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -144,7 +146,7 @@ function BlockPanel({ onDone, onCancel, upcoming }) {
   );
 }
 
-function ViewingsPanel({ data, blocks, onChanged }) {
+function ViewingsPanel({ data, blocks, onChanged, ro }) {
   const t0 = todaySarajevo();
   const [filter, setFilter] = useState(null);
   const [blockOpen, setBlockOpen] = useState(false);
@@ -179,7 +181,7 @@ function ViewingsPanel({ data, blocks, onChanged }) {
         <p className="vw-name">{v.name}</p>
         <p className="vw-phone"><a href={"tel:" + (v.phone || "").replace(/\s+/g, "")}>{v.phone}</a></p>
       </div>
-      <div className="vw-act"><button className="mini-btn" onClick={() => cancel(v, isPast)}>{isPast ? "Obriši" : "Otkaži"}</button></div>
+      {!ro && <div className="vw-act"><button className="mini-btn" onClick={() => cancel(v, isPast)}>{isPast ? "Obriši" : "Otkaži"}</button></div>}
     </div>
   );
 
@@ -204,10 +206,10 @@ function ViewingsPanel({ data, blocks, onChanged }) {
         })}
       </div>
       <div className="vw-tools">
-        <button className="mini-btn" id="blockBtn" type="button" onClick={() => setBlockOpen(!blockOpen)}>⊘ Blokiraj termin</button>
+        {!ro && <button className="mini-btn" id="blockBtn" type="button" onClick={() => setBlockOpen(!blockOpen)}>⊘ Blokiraj termin</button>}
         <span className="hint">Blokirani termini se ne nude posjetiocima. Već zakazani razgledi ostaju.</span>
       </div>
-      {blockOpen && <BlockPanel upcoming={up} onCancel={() => setBlockOpen(false)} onDone={() => { setBlockOpen(false); onChanged(); }} />}
+      {blockOpen && !ro && <BlockPanel upcoming={up} onCancel={() => setBlockOpen(false)} onDone={() => { setBlockOpen(false); onChanged(); }} />}
       <div id="vwList">
         {filter !== null && <button className="mini-btn vw-clear" type="button" onClick={() => setFilter(null)}>← Svi dani</button>}
         {!shown.length && !shownBlocks.length && (
@@ -226,7 +228,7 @@ function ViewingsPanel({ data, blocks, onChanged }) {
                   <p className="vw-name">{x.b.all_day ? "Cijeli dan blokiran" : "Termin blokiran"}</p>
                   <p className="vw-note">NE PRIMA REZERVACIJE</p>
                 </div>
-                <div className="vw-act"><button className="mini-btn" onClick={() => unblock(x.b)}>Odblokiraj</button></div>
+                {!ro && <div className="vw-act"><button className="mini-btn" onClick={() => unblock(x.b)}>Odblokiraj</button></div>}
               </div>
             ))),
           ];
@@ -242,64 +244,221 @@ function ViewingsPanel({ data, blocks, onChanged }) {
   );
 }
 
+/* ---------------- team tab ---------------- */
+
+function fmtLogin(iso) {
+  return iso ? `zadnja prijava ${fmtWhen(iso)}` : "još se nije prijavio/la";
+}
+
+function TeamPanel({ people, me, ro, onChanged }) {
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState("admin");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const add = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError("");
+    try { await api.post("/api/admin/staff", { email: email.trim(), role }); setEmail(""); onChanged(); }
+    catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+  const change = async (p, next) => {
+    try { await api.put(`/api/admin/staff/${p.id}`, { role: next }); onChanged(); } catch (err) { alert(err.message); }
+  };
+  const remove = async (p) => {
+    if (!confirm(`Ukloniti ${p.email} iz admin panela? Odmah gubi pristup.`)) return;
+    try { await api.del(`/api/admin/staff/${p.id}`); onChanged(); } catch (err) { alert(err.message); }
+  };
+
+  return (
+    <div className="wrap panel" id="panelTeam">
+      {!ro && (
+        <form className="team-add" onSubmit={add}>
+          <input className="tool-search" type="email" required placeholder="Gmail adresa…" aria-label="Email adresa"
+            value={email} onChange={(e) => setEmail(e.target.value)} />
+          <select className="team-role" aria-label="Uloga" value={role} onChange={(e) => setRole(e.target.value)}>
+            <option value="admin">Admin — samo pregled</option>
+            <option value="super_admin">Super admin — sve</option>
+          </select>
+          <button className="cta-btn" type="submit" disabled={busy}>+ Dodaj</button>
+        </form>
+      )}
+      {error && <p className="team-err">{error}</p>}
+      <p className="hint tools-hint">
+        Prijava je Google računom s tom adresom, bez pozivnice. <b>Admin</b> vidi sve, ali ne može ništa mijenjati.{" "}
+        <b>Super admin</b> može sve što i vlasnik. Vlasnik se mijenja samo na serveru (OWNER_EMAIL).
+      </p>
+      <div id="teamRows">
+        {people.map((p) => {
+          const locked = ro || p.owner || p.id === me.id;
+          return (
+            <div className="row-card team-row" key={p.id}>
+              <div className="row-main">
+                <p className="row-title">{p.name || p.email}{p.id === me.id ? " (ti)" : ""}</p>
+                <p className="row-sub">{p.name ? `${p.email} · ` : ""}{fmtLogin(p.last_login_at)}</p>
+              </div>
+              {locked ? <span className="role-tag">{ROLE_LABELS[p.role] || p.role}</span> : (
+                <div className="row-actions team-actions">
+                  <select className="team-role" aria-label={`Uloga za ${p.email}`} value={p.role} onChange={(e) => change(p, e.target.value)}>
+                    <option value="admin">Admin</option>
+                    <option value="super_admin">Super admin</option>
+                  </select>
+                  <button className="icon-act danger" aria-label={`Ukloni ${p.email}`} onClick={() => remove(p)}><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></svg></button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- sign-in, no access ---------------- */
+
+const SIGN_IN_ERRORS = {
+  cancelled: "Prijava je otkazana.",
+  expired: "Prijava je trajala predugo ili je prekinuta. Pokušaj ponovo.",
+  google: "Google prijava nije uspjela. Pokušaj ponovo.",
+  google_off: "Google prijava još nije podešena na ovom serveru.",
+  too_many: "Previše pokušaja prijave. Pričekaj 10 minuta i pokušaj ponovo.",
+};
+
+function AdminFrame({ children, right }) {
+  return (
+    <>
+      <header className="nav">
+        <div className="wrap nav-row">
+          <TLink className="brand" to="/" aria-label="Adresa — početna strana"><Mark /><span>adresa</span></TLink>
+          <span className="admin-badge">ADMIN</span>
+          <div className="nav-right"><ThemeToggle />{right}</div>
+        </div>
+      </header>
+      {children}
+    </>
+  );
+}
+
+function SignIn() {
+  const [config, setConfig] = useState(null);
+  const [error, setError] = useState(() => SIGN_IN_ERRORS[new URLSearchParams(window.location.search).get("error")] || "");
+  useEffect(() => { api.get("/api/admin/auth/config").then(setConfig).catch((e) => setError(e.message)); }, []);
+  return (
+    <AdminFrame>
+      <main className="wrap gate">
+        <div className="gate-card">
+          <Mark />
+          <h1>Admin panel</h1>
+          <p>Prijavi se Google računom koji je na listi.</p>
+          {error && <p className="team-err">{error}</p>}
+          {config?.google_here && (
+            <a className="google-btn" href="/api/admin/auth/google/start"><GoogleLogo />Prijava s Google računom</a>
+          )}
+          {config?.google && !config.google_here && (
+            <p className="hint">Google prijava ne radi na IP adresi. Otvori stranicu na njenoj adresi (npr. https://localhost ili adresa.ba).</p>
+          )}
+          {config && !config.google && (
+            <p className="hint">Google prijava još nije podešena: upiši GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET i OWNER_EMAIL
+              u .env (README, „Prijava u admin panel”) i ponovo pokreni aplikaciju.</p>
+          )}
+        </div>
+      </main>
+    </AdminFrame>
+  );
+}
+
+export function NoAccess() {
+  usePageStyle(css, "Nema pristupa — Adresa");
+  return (
+    <AdminFrame>
+      <main className="wrap gate">
+        <div className="gate-card">
+          <Mark />
+          <h1>Nema pristupa</h1>
+          <p>Ovaj Google račun nije na listi za admin panel. Ako treba da imaš pristup, javi se vlasniku ili super adminu.</p>
+          <div className="gate-actions">
+            <a className="google-btn" href="/api/admin/auth/google/start"><GoogleLogo />Probaj drugi račun</a>
+            <TLink className="mini-btn" to="/">Na početnu</TLink>
+          </div>
+        </div>
+      </main>
+    </AdminFrame>
+  );
+}
+
+function GoogleLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z" />
+      <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.8 6.1C6.6 42.6 14.6 48 24 48z" />
+    </svg>
+  );
+}
+
 /* ---------------- page ---------------- */
 
 export default function Admin() {
   usePageStyle(css, "Admin — Adresa");
-  const { user, ready, isAdmin, logout } = useAuth();
+  const { staff, ready, canChange, logout } = useStaff();
   const navigate = useNavigate();
   const [tab, setTab] = useState("list");
   const [listings, setListings] = useState(null);
   const [leads, setLeads] = useState([]);
   const [viewings, setViewings] = useState({ upcoming: [], past: [] });
   const [blocks, setBlocks] = useState([]);
+  const [people, setPeople] = useState([]);
 
+  // a fresh sign-in lands on /admin?error=… or /admin: drop the error from the address once shown
   useEffect(() => {
-    if (ready && !isAdmin) navigate("/prijava?next=admin", { replace: true });
-  }, [ready, isAdmin, navigate]);
+    if (staff && window.location.search) navigate("/admin", { replace: true });
+  }, [staff, navigate]);
 
   const load = useCallback(() => {
     api.get("/api/listings?sort=newest").then(setListings).catch(() => setListings([]));
     api.get("/api/leads").then(setLeads).catch(() => {});
     api.get("/api/admin/viewings").then(setViewings).catch(() => {});
     api.get("/api/admin/blocks").then(setBlocks).catch(() => {});
+    api.get("/api/admin/staff").then(setPeople).catch(() => {});
   }, []);
 
   // live refresh: new bookings and messages appear when you come back to the tab
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!staff) return;
     load();
     const on = () => { if (!document.hidden) load(); };
     document.addEventListener("visibilitychange", on);
     window.addEventListener("focus", on);
     const t = setInterval(on, 60000);
     return () => { document.removeEventListener("visibilitychange", on); window.removeEventListener("focus", on); clearInterval(t); };
-  }, [isAdmin, load]);
+  }, [staff, load]);
 
+  if (!ready) return <PageLoader ready={false} />;
+  if (!staff) return <SignIn />;
+
+  const ro = !canChange;
   const tabs = [
     ["list", "tabListings", "Oglasi", listings?.length ?? 0],
     ["leads", "tabLeads", "Upiti", leads.length],
     ["view", "tabView", "Razgledi", viewings.upcoming.length],
+    ["team", "tabTeam", "Tim", people.length],
   ];
 
   return (
     <>
       <PageLoader ready={listings !== null} />
-      <header className="nav">
-        <div className="wrap nav-row">
-          <TLink className="brand" to="/" aria-label="Adresa — početna strana"><Mark /><span>adresa</span></TLink>
-          <span className="admin-badge">ADMIN</span>
-          <div className="nav-right">
-            <ThemeToggle />
-            <button className="logout-btn" id="logoutBtn" type="button" onClick={async () => { await logout(); navigate("/prijava"); }}>Odjava</button>
-          </div>
-        </div>
-      </header>
-
-      {isAdmin && user && (
+      <AdminFrame right={(
+        <>
+          <span className="who" title={staff.email}>{staff.name || staff.email} · {ROLE_LABELS[staff.role] || staff.role}</span>
+          <button className="logout-btn" id="logoutBtn" type="button" onClick={async () => { await logout(); navigate("/admin"); }}>Odjava</button>
+        </>
+      )}>
         <main id="adminMain">
           <div className="wrap admin-head">
             <h1>Upravljanje</h1>
+            {ro && <p className="ro-note">Tvoja uloga je <b>Admin</b>: vidiš sve, ali ne možeš ništa mijenjati.</p>}
             <div className="tabs" role="tablist">
               {tabs.map(([key, id, label, n]) => (
                 <button key={key} className={"tab" + (tab === key ? " on" : "")} id={id} role="tab" aria-selected={tab === key}
@@ -309,11 +468,12 @@ export default function Admin() {
               ))}
             </div>
           </div>
-          {tab === "list" && <ListingsPanel listings={listings || []} onChanged={load} />}
-          {tab === "leads" && <LeadsPanel leads={leads} onChanged={load} />}
-          {tab === "view" && <ViewingsPanel data={viewings} blocks={blocks} onChanged={load} />}
+          {tab === "list" && <ListingsPanel listings={listings || []} onChanged={load} ro={ro} />}
+          {tab === "leads" && <LeadsPanel leads={leads} onChanged={load} ro={ro} />}
+          {tab === "view" && <ViewingsPanel data={viewings} blocks={blocks} onChanged={load} ro={ro} />}
+          {tab === "team" && <TeamPanel people={people} me={staff} ro={ro} onChanged={load} />}
         </main>
-      )}
+      </AdminFrame>
     </>
   );
 }

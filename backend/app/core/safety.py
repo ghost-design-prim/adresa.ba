@@ -42,8 +42,8 @@ def weak_reason(password: str) -> str | None:
     return None
 
 
-def check_setup(database_url: str, site_address: str, admin_password: str) -> None:
-    """Online, refuse to start with a weak database or admin password."""
+def check_setup(database_url: str, site_address: str) -> None:
+    """Online, refuse to start with a weak database password."""
     if is_local(site_address):
         return
     reason = weak_reason(db_password(database_url))
@@ -52,11 +52,3 @@ def check_setup(database_url: str, site_address: str, admin_password: str) -> No
             f"DB_PASSWORD in .env is too weak to run online ({reason}). "
             "Make a strong one with:  openssl rand -hex 32  and put it in .env as DB_PASSWORD."
         )
-    if admin_password:
-        reason = weak_reason(admin_password)
-        if reason:
-            raise UnsafeSetup(
-                f"ADMIN_PASSWORD (in .env, or the Railway variables) is too weak to run online ({reason}). "
-                "Make a strong one with:  openssl rand -base64 24  and set it as ADMIN_PASSWORD."
-            )
-

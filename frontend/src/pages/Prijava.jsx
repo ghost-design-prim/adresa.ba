@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import css from "../styles/pages/prijava.css?inline";
 import Header from "../components/Header.jsx";
 import Mark from "../components/Mark.jsx";
@@ -39,21 +39,12 @@ function FavList() {
 export default function Prijava() {
   usePageStyle(css, "Prijava — Adresa");
   const { user, ready, login, register, logout } = useAuth();
-  const [params] = useSearchParams();
   const navigate = useNavigate();
-  const wantAdmin = params.get("next") === "admin";
   const [tab, setTab] = useState("login");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (ready && wantAdmin && user?.role === "admin") navigate("/admin", { replace: true });
-  }, [ready, user, wantAdmin, navigate]);
-  useEffect(() => {
-    if (ready && wantAdmin && user?.role !== "admin") setError("Prijavi se admin računom za pristup panelu.");
-  }, [ready, wantAdmin, user]);
-
-  const finish = (u) => navigate(u.role === "admin" ? "/admin" : "/");
+  const finish = () => navigate("/");
 
   const onLogin = async (e) => {
     e.preventDefault();
@@ -84,9 +75,8 @@ export default function Prijava() {
           {user && (
             <div className="logged-in show" id="loggedIn">
               <h2 id="liName">Zdravo, {user.name || user.email}</h2>
-              <p id="liMail">{user.email}{user.role === "admin" ? " · admin" : ""}</p>
+              <p id="liMail">{user.email}</p>
               <div className="row">
-                {user.role === "admin" && <TLink className="cta-btn" id="liAdminBtn" to="/admin">Admin panel</TLink>}
                 <TLink className="btn-outline" to="/pretraga">Pogledaj nekretnine</TLink>
                 <button className="btn-outline" id="logoutBtn" type="button" onClick={logout}>Odjavi se</button>
               </div>
