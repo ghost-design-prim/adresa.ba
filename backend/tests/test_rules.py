@@ -41,19 +41,14 @@ def test_password_hashing():
 
 
 def test_setup_check_local_allows_anything():
-    check_setup("postgresql+psycopg://adresa:adresa@db/adresa", "localhost", "vidik2026")
+    check_setup("postgresql+psycopg://adresa:adresa@db/adresa", "localhost")
 
 
-@pytest.mark.parametrize("db_pw, admin_pw", [
-    ("adresa", "a-very-long-and-random-admin-pw-1"),
-    ("ab12cd34ef56gh78ij90kl12mn34op56", "vidik2026"),
-    ("ab12cd34ef56gh78ij90kl12mn34op56", "short"),
-])
-def test_setup_check_online_refuses_weak_passwords(db_pw, admin_pw):
+@pytest.mark.parametrize("db_pw", ["adresa", "change-me", "short"])
+def test_setup_check_online_refuses_weak_passwords(db_pw):
     with pytest.raises(UnsafeSetup):
-        check_setup(f"postgresql+psycopg://adresa:{db_pw}@db/adresa", "adresa.ba", admin_pw)
+        check_setup(f"postgresql+psycopg://adresa:{db_pw}@db/adresa", "adresa.ba")
 
 
 def test_setup_check_online_accepts_strong_passwords():
-    check_setup("postgresql+psycopg://adresa:ab12cd34ef56gh78ij90kl12mn34op56@db/adresa", "adresa.ba",
-                "Zq8-mK2#vL9xR4pT7wY1bN6c")
+    check_setup("postgresql+psycopg://adresa:ab12cd34ef56gh78ij90kl12mn34op56@db/adresa", "adresa.ba")

@@ -1,4 +1,5 @@
 export const SIGNED_OUT_EVENT = "adresa:signed-out";
+export const STAFF_SIGNED_OUT_EVENT = "adresa:admin-signed-out";
 
 async function request(method, url, body) {
   const opts = { method, headers: { "X-Requested-With": "adresa" }, credentials: "same-origin" };
@@ -13,7 +14,11 @@ async function request(method, url, body) {
   } catch {
     throw new Error("Nema konekcije. Provjeri internet i pokušaj ponovo.");
   }
-  if (res.status === 401 && !url.startsWith("/api/auth/")) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+  if (res.status === 401 && !url.startsWith("/api/auth/") && !url.startsWith("/api/admin/auth/")) {
+    // the backend says which sign-in is missing: the admin panel's (Google) or the site account's
+    const admin = res.headers.get("X-Sign-In") === "admin";
+    window.dispatchEvent(new Event(admin ? STAFF_SIGNED_OUT_EVENT : SIGNED_OUT_EVENT));
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
   if (!res.ok) {

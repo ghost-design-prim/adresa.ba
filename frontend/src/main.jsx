@@ -12,6 +12,7 @@ import App from "./App.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { AuthProvider } from "./lib/auth.jsx";
 import { FavoritesProvider } from "./lib/favorites.jsx";
+import { StaffProvider } from "./lib/staff.jsx";
 import { initTheme } from "./lib/theme.js";
 import "./styles/global.css";
 
@@ -22,9 +23,11 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <ErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
-          <FavoritesProvider>
-            <App />
-          </FavoritesProvider>
+          <StaffProvider>
+            <FavoritesProvider>
+              <App />
+            </FavoritesProvider>
+          </StaffProvider>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

@@ -9,6 +9,7 @@ import Select from "../components/Select.jsx";
 import TLink from "../components/TLink.jsx";
 import { api, photoUrl } from "../lib/api.js";
 import { useAuth } from "../lib/auth.jsx";
+import { useStaff } from "../lib/staff.jsx";
 import { useFavorites } from "../lib/favorites.jsx";
 import { buildMeta, fmtM2, fmtPrice, gradientsFor, MUN_LABEL, roomsWord, TYPE_LABEL } from "../lib/format.js";
 import { cancelViewing, fetchMyViewings, rememberViewing } from "../lib/myViewings.js";
@@ -440,7 +441,7 @@ export default function Oglas({ isNew = false }) {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { ready, isAdmin } = useAuth();
+  const { ready, canChange } = useStaff();
   const { isFav, toggle } = useFavorites();
 
   const [listing, setListing] = useState(isNew ? EMPTY : null);
@@ -453,7 +454,7 @@ export default function Oglas({ isNew = false }) {
   const [savedChip, setSavedChip] = useState(params.get("saved") === "1");
   const trackRef = useRef(null);
 
-  const editing = isNew || (params.get("edit") === "1" && isAdmin);
+  const editing = isNew || (params.get("edit") === "1" && canChange);
   const [form, setForm] = useState(EMPTY);
   const [items, setItems] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -463,10 +464,10 @@ export default function Oglas({ isNew = false }) {
     document.title = (isNew ? "Novi oglas" : listing?.addr || "Oglas") + " — Adresa";
   }, [isNew, listing]);
 
-  // new listings are for admins only
+  // new listings are for super admins and the owner only
   useEffect(() => {
-    if (isNew && ready && !isAdmin) navigate("/prijava?next=admin", { replace: true });
-  }, [isNew, ready, isAdmin, navigate]);
+    if (isNew && ready && !canChange) navigate("/admin", { replace: true });
+  }, [isNew, ready, canChange, navigate]);
 
   useEffect(() => {
     if (isNew) return;
@@ -742,7 +743,7 @@ export default function Oglas({ isNew = false }) {
                       </div>
                     )}
                     <p className="cc-note">Odgovor u roku od 2h, radnim danima</p>
-                    {isAdmin && (
+                    {canChange && (
                       <p className="cc-note"><TLink to={`/oglas/${l.id}?edit=1`}>Uredi oglas →</TLink></p>
                     )}
                   </div>

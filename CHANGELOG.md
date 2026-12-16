@@ -7,14 +7,21 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 ## [Unreleased]
 
 ### Added
+- The admin panel signs in with Google (same flow as fiki-rentals-app). `OWNER_EMAIL` in `.env` is
+  the owner: always full access, can't be changed or removed in the app. The owner and super admins
+  add people by Gmail address in the new **Tim** tab and give them a role: **Super admin** (can do
+  everything the owner can) or **Admin** (sees everything, can't change anything). Google accounts
+  that aren't on the list get a "Nema pristupa" page.
 - Railway hosting as separate services: a frontend (Caddy serving the React app, `/api` forwarded
   over the private network and spread over all backend replicas) and a backend that can scale to
   several replicas. The backend reads `PORT`, accepts `postgresql://` database URLs, and always runs
   its safety checks on Railway.
 
 ### Changed
+- `ADMIN_EMAIL` / `ADMIN_PASSWORD` are gone: the old admin site account is removed when the
+  database is upgraded. Site accounts (saved listings, viewings) still use email and password.
 - Speed limits are counted in the database, so they hold across backend replicas.
-- Start-up (migrations, admin account, signing secret, demo listings) runs one replica at a time.
+- Start-up (migrations, owner, signing secret, demo listings) runs one replica at a time.
 - The backend sends the security headers too, not only Caddy.
 
 ## [0.1.0-beta] - 2026-12-08

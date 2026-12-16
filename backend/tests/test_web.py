@@ -89,7 +89,7 @@ def test_replicas_starting_together(client):
     from sqlalchemy import func, select
 
     from app.core.database import SessionLocal
-    from app.models import AppSetting, User
+    from app.models import AppSetting, Staff
 
     from .conftest import make_client, wipe_database
     wipe_database()
@@ -109,5 +109,5 @@ def test_replicas_starting_together(client):
         t.join()
     assert errors == []
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(User).where(User.role == "admin")) == 1
+        assert db.scalar(select(func.count()).select_from(Staff).where(Staff.role == "owner")) == 1
         assert db.scalar(select(func.count()).select_from(AppSetting).where(AppSetting.key == "session_secret")) == 1

@@ -10,13 +10,12 @@ import os
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 if TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = TEST_DATABASE_URL
-    os.environ["ADMIN_EMAIL"] = "admin@example.com"
-    os.environ["ADMIN_PASSWORD"] = "admin-password-123"
+    os.environ["OWNER_EMAIL"] = "owner@example.com"
     os.environ["SEED_DEMO"] = "true"
 
 import pytest  # noqa: E402
 
-ADMIN = ("admin@example.com", "admin-password-123")
+OWNER_EMAIL = "owner@example.com"
 needs_db = pytest.mark.skipif(not TEST_DATABASE_URL, reason="set TEST_DATABASE_URL to run the API tests")
 
 
@@ -40,6 +39,26 @@ def make_client(app_header=True):
     return TestClient(app, base_url="https://testserver", headers=headers)
 
 
+def sign_in_staff(c, email, role=None):
+    """Sign the pretend browser in to the admin panel as `email` (what a Google sign-in ends with).
+    With a role, the address is put on the staff list first."""
+    from sqlalchemy import select
+
+    from app.core.auth import STAFF_COOKIE, sign
+    from app.core.database import SessionLocal
+    from app.models import Staff
+
+    with SessionLocal() as db:
+        staff = db.scalar(select(Staff).where(Staff.email == email))
+        if staff is None:
+            staff = Staff(email=email, role=role)
+            db.add(staff)
+            db.commit()
+        token = sign({"typ": "staff", "sub": str(staff.id)}, minutes=60)
+    c.cookies.set(STAFF_COOKIE, token)
+    return c
+
+
 def login(c, email, password):
     r = c.post("/api/auth/login", json={"email": email, "password": password})
     assert r.status_code == 200, r.text
@@ -52,18 +71,15 @@ def client():
     if not TEST_DATABASE_URL:
         pytest.skip("set TEST_DATABASE_URL to run the API tests")
     wipe_database()
-    with make_client() as c:  # `with` runs the app's start-up (migrations, admin, demo listings)
+    with make_client() as c:  # `with` runs the app's start-up (migrations, owner, demo listings)
         yield c
 
 
 @pytest.fixture(scope="module")
 def admin(client):
-    from app.routers.auth import sign_in_limit
-
-    sign_in_limit.reset()  # this module-wide sign-in runs before the per-test reset below
+    """Signed in to the admin panel as the owner (OWNER_EMAIL)."""
     with make_client() as c:
-        login(c, *ADMIN)
-        yield c
+        yield sign_in_staff(c, OWNER_EMAIL)
 
 
 @pytest.fixture(autouse=True)
@@ -72,10 +88,11 @@ def _fresh_limits():
     if not TEST_DATABASE_URL:
         yield
         return
+    from app.routers.admin_auth import google_limit
     from app.routers.auth import sign_in_limit
     from app.routers.leads import lead_limit
     from app.routers.viewings import booking_limit
 
-    for limit in (sign_in_limit, lead_limit, booking_limit):
+    for limit in (sign_in_limit, google_limit, lead_limit, booking_limit):
         limit.reset()
     yield

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import Admin from "./pages/Admin.jsx";
+import Admin, { NoAccess } from "./pages/Admin.jsx";
 import Homepage from "./pages/Homepage.jsx";
 import Kontakt from "./pages/Kontakt.jsx";
 import NotFound from "./pages/NotFound.jsx";
@@ -64,6 +64,7 @@ export default function App() {
           <Route path="/provizija" element={<Provizija />} />
           <Route path="/prijava" element={<Prijava />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/admin/nema-pristupa" element={<NoAccess />} />
           <Route path="/sacuvano" element={<Sacuvano />} />
           <Route path="/razgledi" element={<Razgledi />} />
           <Route path="/postavke" element={<Postavke />} />

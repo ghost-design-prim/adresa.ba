@@ -164,8 +164,9 @@ database password. Open the settings file with `nano .env` and fill in:
 
 ```
 DB_PASSWORD=<the 64 characters you just made>
-ADMIN_EMAIL=you@adresa.ba
-ADMIN_PASSWORD=<output of: openssl rand -base64 24>
+GOOGLE_CLIENT_ID=<from Google Cloud Console, see README "Admin panel sign-in">
+GOOGLE_CLIENT_SECRET=<from Google Cloud Console>
+OWNER_EMAIL=<your Gmail>
 SITE_ADDRESS=adresa.ba
 LAN_IP=
 ```
@@ -179,7 +180,7 @@ Why the password matters even though the database isn't reachable from outside: 
 something else ever goes wrong (for example a future bug), and the database holds every account and enquiry.
 
 **The app checks this for you.** When `SITE_ADDRESS` is a real domain, the backend refuses to start if
-`DB_PASSWORD` or `ADMIN_PASSWORD` is shorter than 20 characters or an example value like `change-me`, and
+`DB_PASSWORD` is shorter than 20 characters or an example value like `change-me`, and
 `docker compose logs backend` says exactly what to do. On your own computer (`SITE_ADDRESS=localhost`)
 any password still works, so testing stays easy.
 
