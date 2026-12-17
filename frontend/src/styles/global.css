@@ -10,3 +10,34 @@ button[disabled] { cursor: default; }
 .err-box { max-width: 560px; margin: 80px auto; padding: 0 22px; font-family: 'Inter', sans-serif; color: #201A16; }
 .err-box pre { white-space: pre-wrap; font-size: 13px; color: #8C8078; }
 .err-box button { background: #B85C34; color: #F7F2E9; border: none; border-radius: 100px; padding: 11px 18px; font-weight: 600; cursor: pointer; }
+
+/* ---------- forms: sign-in gate, locked email, link phone (components/FormAccount.jsx) ---------- */
+.gate{text-align:center;padding:18px 4px 6px;}
+.gate-t{font-family:'Bricolage Grotesque Variable','Bricolage Grotesque',sans-serif;font-size:18px;font-weight:600;color:var(--ink);margin:0 0 8px;}
+.gate-s{font-size:13.5px;color:var(--sub-ink);line-height:1.55;margin:0 0 18px;}
+.gate .google-btn{
+  display:flex;width:100%;align-items:center;justify-content:center;gap:10px;background:var(--surface);color:var(--ink);
+  border:1px solid var(--line);border-radius:100px;padding:12px 20px;font-weight:600;font-size:14.5px;cursor:pointer;
+  text-decoration:none;transition:border-color .15s ease, background-color .45s ease;
+}
+.gate .google-btn:hover{border-color:var(--bakar);}
+.gate .google-btn:focus-visible{outline:2px solid var(--bakar);outline-offset:2px;}
+.gate .google-btn svg{flex:0 0 auto;}
+.gate .hint{font-size:12.5px;color:var(--pepeo);line-height:1.55;}
+input.locked{color:var(--pepeo) !important;cursor:not-allowed;}
+input.locked:focus-visible{border-color:var(--line) !important;}
+.link-phone{margin:20px auto 0;max-width:340px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--bg);text-align:center;transition:background-color .45s ease, border-color .45s ease;}
+/* div.* so these win over the page styles of the success boxes they sit in (.success p, .msg-ok p) */
+div.link-phone p{margin:0;font-size:12.5px;font-weight:400;line-height:1.5;color:var(--pepeo);}
+div.link-phone .link-phone-q{font-size:14px;font-weight:600;color:var(--ink);}
+div.link-phone .link-phone-s{margin-top:4px;}
+div.link-phone .link-phone-s a{color:var(--bakar);font-weight:600;}
+div.link-phone .link-phone-ok{font-size:14px;font-weight:600;color:var(--brda);}
+body.dark div.link-phone .link-phone-ok{color:#8ba578;}
+div.link-phone .link-phone-err{color:#a4442c;margin-top:8px;}
+.link-phone-btns{display:flex;gap:8px;justify-content:center;margin-top:12px;}
+.link-phone-btns button{border-radius:100px;padding:9px 18px;font-size:13.5px;font-weight:600;cursor:pointer;transition:background .15s ease, border-color .15s ease;}
+.lp-yes{background:var(--bakar);color:var(--kajmak);border:1px solid var(--bakar);}
+.lp-yes:hover{background:var(--bakar-dark);}
+.lp-no{background:transparent;color:var(--sub-ink);border:1px solid var(--line);}
+.lp-no:hover{border-color:var(--bakar);}

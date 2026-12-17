@@ -7,6 +7,13 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 ## [Unreleased]
 
 ### Added
+- Every form (Prodaj, Kontakt, a message or a viewing on a listing) needs sign-in, checked by the
+  server too. Visitors see **Prijavi se da pošalješ** with the Google button instead of the form.
+  Signed-in users get their name, email and phone filled in. The email is locked to the account:
+  the server saves the account's email, whatever the form sends.
+- An optional phone number on the account, added or changed in **Postavke** (Google doesn't give
+  one, so sign-in doesn't ask). After a form is sent from an account without a phone, it asks
+  "Je li ovo tvoj broj (…)? Želiš li ga povezati s profilom?" and saves it only on **Da, poveži**.
 - Everyone signs in with Google. The first sign-in makes the account; an existing account with the
   same Google-verified email is linked to it. The account menu (top right) has **Odjavi se** for
   everyone and **Admin stranica** for the owner, super admins and admins. The **Tim** tab suggests

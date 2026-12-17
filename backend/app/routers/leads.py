@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from ..core.auth import admin_only
+from ..core.auth import admin_only, current_user
 from ..core.database import get_db
 from ..core.ratelimit import RateLimit, client_ip
+from ..models import User
 from ..schemas import LeadIn, LeadOut, LeadPatch
 from ..services import leads as service
 
@@ -14,10 +15,11 @@ lead_limit = RateLimit("leads", max_calls=10, per_seconds=10 * 60)
 
 
 @router.post("", status_code=201)
-def create_lead(data: LeadIn, request: Request, db: Session = Depends(get_db)):
+def create_lead(data: LeadIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Signed-in users only (401 otherwise): every message comes from a Google account."""
     if not lead_limit.allow(client_ip(request)):
         raise HTTPException(429, "Previše poruka zaredom. Pokušaj ponovo za nekoliko minuta.")
-    service.create_lead(db, data)
+    service.create_lead(db, data, user)
     return {"ok": True}
 
 

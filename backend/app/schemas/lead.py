@@ -9,7 +9,8 @@ class LeadIn(BaseModel):
     source: Literal["Kontakt", "Prodaj", "Oglas"]
     listing_id: int | None = None
     name: str = Field(min_length=1, max_length=200)
-    contact: str = Field(min_length=1, max_length=300)
+    # The email always comes from the signed-in account, never from the form.
+    phone: str = Field(min_length=6, max_length=50)
     info: str = Field(min_length=1, max_length=5000)
 
 

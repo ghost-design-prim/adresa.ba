@@ -34,12 +34,12 @@ deploy/     server hardening, low-memory tweaks, ship script and a step-by-step 
 | `/` | Homepage with intro animation and featured listings |
 | `/pretraga` | Search with filters (buy/rent, type, area, price, rooms, size) |
 | `/oglas/:id` | Listing: gallery, lightbox, map, book a viewing, send a message |
-| `/prodaj` | "Sell / rent out with us" form |
+| `/prodaj` | "Sell / rent out with us" form (every form needs sign-in) |
 | `/kontakt`, `/o-nama`, `/provizija` | Contact form, about, commission |
 | `/sacuvano` | Saved listings (works without an account) |
 | `/razgledi` | My booked viewings, with cancel |
 | `/prijava` | Sign in with Google (makes the account on first sign-in) |
-| `/postavke` | Account settings |
+| `/postavke` | Account settings (phone number, theme, saved listings) |
 | `/admin` | Admin page (owner, super admins, admins only): listings, messages, viewings, blocking times, team |
 | `/admin/nema-pristupa` | Shown to signed-in accounts that aren't on the team list (`/admin` shows it too) |
 

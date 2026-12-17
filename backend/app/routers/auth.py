@@ -15,17 +15,19 @@ import ipaddress
 import secrets
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import google
-from ..core.auth import delete_cookie, end_session, optional_user, set_cookie, sign, staff_for, start_session, unsign
+from ..core.auth import current_user, delete_cookie, end_session, optional_user, set_cookie, sign, staff_for, start_session, unsign
 from ..core.database import get_db
 from ..core.ratelimit import RateLimit, client_ip
 from ..models.user import User
 from ..schemas import UserOut
+from ..schemas.auth import PhoneIn
+from ..services.viewings import phone_key
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -62,8 +64,24 @@ def me(user: User | None = Depends(optional_user), db: Session = Depends(get_db)
     """The signed-in account with its admin role (null for none), or null for a visitor."""
     if user is None:
         return None
+    return _out(db, user)
+
+
+def _out(db: Session, user: User) -> UserOut:
     staff = staff_for(db, user)
-    return UserOut(id=user.id, email=user.email, name=user.name, role=staff.role if staff else None)
+    return UserOut(id=user.id, email=user.email, name=user.name, phone=user.phone,
+                   role=staff.role if staff else None)
+
+
+@router.put("/phone", response_model=UserOut)
+def set_phone(data: PhoneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The account's phone number (Postavke, or "link this number" after a form). Empty removes it."""
+    phone = (data.phone or "").strip()
+    if phone and len(phone_key(phone)) < 6:
+        raise HTTPException(400, "Upiši ispravan broj telefona.")
+    user.phone = phone or None
+    db.commit()
+    return _out(db, user)
 
 
 @router.post("/logout", status_code=204)
