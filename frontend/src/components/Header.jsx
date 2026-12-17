@@ -35,7 +35,7 @@ export default function Header({ active, variant = "full", onBrandClick, brandRe
             {LINKS.map((l) => {
               if (l.key === active) return <a key={l.key} href="#" className="active" onClick={(e) => e.preventDefault()}>{l.label}</a>;
               if (l.key === "how" && howHref) return <a key={l.key} href={howHref}>{l.label}</a>;
-              return <TLink key={l.key} to={l.to}>{l.label}</TLink>;
+              return <TLink key={l.key} to={l.to} instant>{l.label}</TLink>;
             })}
           </nav>
         )}

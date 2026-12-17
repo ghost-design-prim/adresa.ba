@@ -15,8 +15,11 @@ export function useTransitionNav() {
   };
 }
 
-const TLink = forwardRef(function TLink({ to, onClick, children, ...rest }, ref) {
-  const go = useTransitionNav();
+/** instant: no fade-out, fade-in or loader, for the top bar (its sliding pill is the transition). */
+const TLink = forwardRef(function TLink({ to, onClick, children, instant = false, ...rest }, ref) {
+  const fade = useTransitionNav();
+  const navigate = useNavigate();
+  const go = instant ? (t) => { if (!reduceMotion()) navSound(); navigate(t, { state: { instant: true } }); } : fade;
   const handle = (e) => {
     onClick?.(e);
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;

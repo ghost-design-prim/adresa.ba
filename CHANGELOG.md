@@ -15,8 +15,11 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 - The account button (top right) shows your Google profile photo once you sign in again, and the
   usual icon when there is none or it doesn't load. The photo's address is saved at sign-in
   (migration 0006), and images from Google's photo host are allowed by the site's security policy.
-- The loading animation is about 30% quicker: the corner loader (shown at least 300 ms, was 420)
-  and the homepage intro (curtain lifts after about 1.8 s, was 2.6 s).
+- Quicker loading: the corner loader shows for at least 300 ms (was 420), and the homepage intro
+  takes about 1.1 s (was about 3.4 s). The intro plays only when a visit starts on the homepage,
+  not when you come back to it (Kako radi, the logo, Back); the logo there now scrolls to the top.
+- The top bar switches pages at once, without the fade or the corner loader: its sliding pill is
+  the transition.
 - Link previews: Open Graph and Twitter tags, a 1200×630 preview image (`og-image.png`), per-page
   titles and descriptions (a listing's address and price on its page). Set `SITE_URL` at build time
   if the site isn't on adresa.ba.
@@ -62,6 +65,10 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 - On the search page, **Najam** or **Kupi** in the top bar changed the address but not the results,
   and a second click left a blank screen (the page faded out and never came back). Both links now
   switch the search, and clicking a link to the page that is already open no longer blanks it.
+- Every page change made the whole page fade in again: each page's stylesheet was added only after
+  the header had already been drawn without it, so all colours animated in and the page's fade-in
+  restarted. The stylesheet is now in place before anything is drawn.
+- **Kako radi** from another page now lands on its section, even when listings load above it.
 - On the homepage, the dark intro curtain came back for a moment after lifting and then faded out
   (a dark flash before the page). It now stays gone once it has lifted.
 - The admin page's loader played, vanished for a moment (a dark flash in the dark theme) and played

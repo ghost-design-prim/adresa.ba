@@ -12,13 +12,35 @@ function setMeta(sel, attr, value) {
  * It also sets the tab title and the page's description, and keeps the link-preview tags in step
  * (for search engines and apps that run the page; others read the defaults in index.html).
  */
-export default function usePageStyle(css, title, description) {
-  useLayoutEffect(() => {
+const sheets = new Map(); // css -> { el, users }
+
+/** Add the page's stylesheet while the page renders, so it is in place before anything on the page is
+ *  measured or styled. Added in an effect, it came after the header's own effects had already measured
+ *  and styled the page without it: every colour then animated in from the unstyled value (a fade on
+ *  every page change), and the body's fade-in restarted. */
+function ensureSheet(css) {
+  let s = sheets.get(css);
+  if (!s) {
     const el = document.createElement("style");
     el.setAttribute("data-page", "");
     el.textContent = css;
     document.head.appendChild(el);
-    return () => el.remove();
+    s = { el, users: 0 };
+    sheets.set(css, s);
+  }
+  return s;
+}
+
+export default function usePageStyle(css, title, description) {
+  ensureSheet(css);
+  useLayoutEffect(() => {
+    const s = ensureSheet(css);
+    s.users += 1;
+    return () => {
+      s.users -= 1;
+      // the next page's sheet is already in place: drop this one once nothing uses it
+      if (s.users === 0) { s.el.remove(); sheets.delete(css); }
+    };
   }, [css]);
   useLayoutEffect(() => {
     if (!title) return;
