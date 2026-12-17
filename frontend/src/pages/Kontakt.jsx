@@ -8,12 +8,13 @@ import PageLoader from "../components/PageLoader.jsx";
 import Select from "../components/Select.jsx";
 import { api } from "../lib/api.js";
 import { useAuth } from "../lib/auth.jsx";
+import { SkelGate } from "../components/Skeleton.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 const TOPICS = ["Kupovina", "Prodaja", "Saradnja", "Ostalo"].map((t) => ({ value: t, label: t }));
 
 export default function Kontakt() {
-  usePageStyle(css, "Kontakt — Adresa");
+  usePageStyle(css, "Kontakt — Adresa", "Pitanje o nekretnini, prodaji ili saradnji? Odgovaramo u roku od 24 sata, radnim danima obično mnogo brže.");
   const { user, ready } = useAuth();
   const [topic, setTopic] = useState("Kupovina");
   const [sent, setSent] = useState(false);
@@ -83,6 +84,7 @@ export default function Kontakt() {
 
           <div className="form-card">
             <h2>Pošalji poruku</h2>
+            {!ready && <SkelGate />}
             {ready && !user && <SignInToSend next="/kontakt" />}
             {user && (
             <form id="contactForm" onSubmit={submit} style={sent ? { display: "none" } : undefined}>

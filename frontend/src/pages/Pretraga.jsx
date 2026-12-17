@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import css from "../styles/pages/pretraga.css?inline";
 import Footer from "../components/Footer.jsx";
 import Header from "../components/Header.jsx";
 import ListingCard from "../components/ListingCard.jsx";
-import PageLoader from "../components/PageLoader.jsx";
 import Select from "../components/Select.jsx";
 import TLink from "../components/TLink.jsx";
 import { api } from "../lib/api.js";
 import { LOC_OPTIONS, PRICE_RENT, PRICE_SALE, TYPE_OPTIONS } from "../lib/options.js";
+import Glide from "../components/Glide.jsx";
+import { Handoff, SkelCards } from "../components/Skeleton.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 const SORT_OPTIONS = [
@@ -20,7 +21,7 @@ const SORT_OPTIONS = [
 const valid = (opts, v) => (opts.some((o) => o.value === v) ? v : "any");
 
 export default function Pretraga() {
-  usePageStyle(css, "Pretraga — Adresa");
+  usePageStyle(css, "Pretraga — Adresa", "Stanovi, kuće i poslovni prostori na prodaju i za najam u Sarajevu. Filtriraj po lokaciji, cijeni i tipu.");
   const [params] = useSearchParams();
   const initialDeal = params.get("deal") === "najam" ? "najam" : "prodaja";
   const [deal, setDeal] = useState(initialDeal);
@@ -52,6 +53,15 @@ export default function Pretraga() {
 
   const search = () => setQuery(fields());
   const changeDeal = (d) => { setDeal(d); setQuery(fields(d)); };
+
+  // Kupi / Najam in the top bar link to this same page: follow the address when they're clicked here
+  const { key: navKey } = useLocation();
+  const urlDeal = params.get("deal") === "najam" ? "najam" : "prodaja";
+  const firstNav = useRef(navKey);
+  useEffect(() => {
+    if (navKey === firstNav.current) return;
+    if (urlDeal !== deal) changeDeal(urlDeal);
+  }, [navKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const resetAll = () => {
     setLoc("any"); setPriceP("any"); setPriceR("any"); setType("any"); setSort("default");
     setQuery({ deal, loc: "any", price: "any", type: "any" });
@@ -65,7 +75,6 @@ export default function Pretraga() {
 
   return (
     <>
-      <PageLoader ready={list !== null || !!error} />
       <Header active={deal === "najam" ? "najam" : "kupi"} />
 
       <section className="search-head">
@@ -73,6 +82,7 @@ export default function Pretraga() {
           <p className="crumb"><TLink to="/">← Početna</TLink></p>
           <h1>Pronađi svoju adresu</h1>
           <div className="deal-toggle" role="tablist" aria-label="Vrsta oglasa">
+            <Glide active={deal} />
             {[["prodaja", "Kupovina"], ["najam", "Najam"]].map(([d, label]) => (
               <button key={d} type="button" className={"deal-btn" + (deal === d ? " on" : "")} aria-selected={deal === d}
                 onClick={() => changeDeal(d)}>{label}</button>
@@ -112,16 +122,18 @@ export default function Pretraga() {
               <a className="reset-link" id="resetLink" hidden={!showReset} onClick={resetAll}>Poništi ✕</a>
             </div>
           </div>
-          <div className="listing-grid" id="listingGrid">
-            {error && <div className="empty-state"><p>{error}</p></div>}
-            {list?.map((l) => <ListingCard key={l.id} listing={l} />)}
-            {list && !list.length && (
-              <div className="empty-state">
-                <p>Nema nekretnina za ove filtere — probaj proširiti pretragu.</p>
-                <button className="reset-btn" id="emptyReset" onClick={resetAll}>Poništi filtere</button>
-              </div>
-            )}
-          </div>
+          <Handoff loading={list === null && !error} skeleton={<div className="listing-grid"><SkelCards n={8} /></div>}>
+            <div className="listing-grid" id="listingGrid">
+              {error && <div className="empty-state"><p>{error}</p></div>}
+              {list?.map((l) => <ListingCard key={l.id} listing={l} />)}
+              {list && !list.length && (
+                <div className="empty-state">
+                  <p>Nema nekretnina za ove filtere — probaj proširiti pretragu.</p>
+                  <button className="reset-btn" id="emptyReset" onClick={resetAll}>Poništi filtere</button>
+                </div>
+              )}
+            </div>
+          </Handoff>
         </div>
       </main>
 

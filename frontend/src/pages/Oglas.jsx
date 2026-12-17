@@ -5,7 +5,6 @@ import { LinkPhone, LockedEmail, SignInToSend } from "../components/FormAccount.
 import Footer from "../components/Footer.jsx";
 import Header from "../components/Header.jsx";
 import Mark from "../components/Mark.jsx";
-import PageLoader from "../components/PageLoader.jsx";
 import Select from "../components/Select.jsx";
 import TLink from "../components/TLink.jsx";
 import { api, photoUrl } from "../lib/api.js";
@@ -17,6 +16,8 @@ import { cancelViewing, fetchMyViewings, rememberViewing } from "../lib/myViewin
 import { MUN_OPTIONS } from "../lib/options.js";
 import { favTick } from "../lib/sound.js";
 import { DAY_SHORT, dayLabel, dm, fmtTime, isUpcoming, todaySarajevo, addDays, weekday } from "../lib/time.js";
+import Glide from "../components/Glide.jsx";
+import { Bone, Handoff, SkelGate } from "../components/Skeleton.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 const MAX_ACTIVE = 3;
@@ -167,6 +168,7 @@ function Gallery({ listing, isFav, onFav, favPop, onOpen, trackRef }) {
         </div>
       </div>
       <div className="thumbs" id="thumbs">
+        <Glide active={cur} kind="ring" />
         {bgs.map((bg, i) => (
           <button key={i} className={"thumb" + (i === cur ? " active" : "")} aria-label={`Fotografija ${i + 1}`}
             style={{ background: bg, backgroundSize: "cover", backgroundPosition: "center" }} onClick={() => goTo(i)}></button>
@@ -247,6 +249,7 @@ function BookModal({ listing, slots, mine, onClose, onBooked }) {
         <h3>Zakaži razgled</h3>
         <p className="msg-sub" id="bookSub">RAZGLED ZA: {listing.addr || "oglas"}</p>
 
+        {!ready && <SkelGate />}
         {ready && !user && <SignInToSend next={`/oglas/${listing.id}`} />}
 
         {user && stage === "limit" && limitInfo && (
@@ -268,6 +271,7 @@ function BookModal({ listing, slots, mine, onClose, onBooked }) {
           <div id="bookPick">
             {err && <p className="msg-err" id="bkErr">{err}</p>}
             <div className="bk-days" id="bkDays">
+              <Glide active={day} kind="ring" />
               {days.map((d, i) => {
                 const n = d.slots.length;
                 return (
@@ -366,6 +370,7 @@ function MessageModal({ listing, onClose }) {
         <button className="msg-x" id="msgClose" type="button" aria-label="Zatvori" onClick={onClose}>✕</button>
         <h3>Pošalji poruku</h3>
         <p className="msg-sub" id="msgSub">UPIT ZA: {listing.addr || "oglas"}</p>
+        {!ready && <SkelGate />}
         {ready && !user && <SignInToSend next={`/oglas/${listing.id}`} />}
         {user && (!sent ? (
           <form id="msgForm" onSubmit={submit}>
@@ -451,8 +456,42 @@ function PhotoManager({ items, setItems, onOpen }) {
 
 /* ---------------- page ---------------- */
 
+/** The listing page's shape while it loads: photo, title lines, facts and the contact card. */
+function OglasSkel() {
+  return (
+    <>
+      <section className="gallery-wrap wrap">
+        <div className="gallery skel skel-gallery" />
+        <div className="thumbs">{Array.from({ length: 4 }, (_, i) => <Bone key={i} w={64} h={48} r={10} style={{ flex: "0 0 auto" }} />)}</div>
+      </section>
+      <main className="detail wrap">
+        <div className="detail-grid">
+          <div className="main-col">
+            <Bone w={150} h={22} style={{ marginBottom: 12 }} />
+            <Bone w="62%" h={30} style={{ marginBottom: 12 }} />
+            <Bone w="44%" h={13} style={{ marginBottom: 34 }} />
+            <Bone w={130} h={18} style={{ marginBottom: 16 }} />
+            <div className="facts-grid">
+              {Array.from({ length: 6 }, (_, i) => (
+                <div className="fact" key={i}><Bone w="50%" h={10} style={{ marginBottom: 8 }} /><Bone w="70%" h={15} /></div>
+              ))}
+            </div>
+          </div>
+          <aside className="sidebar">
+            <div className="contact-card">
+              <Bone w="58%" h={24} style={{ marginBottom: 14 }} />
+              <Bone w="80%" h={12} style={{ marginBottom: 18 }} />
+              <Bone w="100%" h={48} r={100} style={{ marginBottom: 10 }} />
+              <Bone w="100%" h={48} r={100} />
+            </div>
+          </aside>
+        </div>
+      </main>
+    </>
+  );
+}
+
 export default function Oglas({ isNew = false }) {
-  usePageStyle(css);
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -460,6 +499,8 @@ export default function Oglas({ isNew = false }) {
   const { isFav, toggle } = useFavorites();
 
   const [listing, setListing] = useState(isNew ? EMPTY : null);
+  usePageStyle(css, isNew ? "Novi oglas — Adresa" : listing?.addr ? `${listing.addr} — Adresa` : "Oglas — Adresa",
+    listing?.addr && !isNew ? `${fmtPrice(listing)} · ${buildMeta(listing)} · ${MUN_LABEL[listing.mun] || listing.mun}, Sarajevo.` : undefined);
   const [notFound, setNotFound] = useState(false);
   const [lb, setLb] = useState(null); // { items, start, fromGallery }
   const [modal, setModal] = useState(null); // "book" | "msg"
@@ -612,7 +653,6 @@ export default function Oglas({ isNew = false }) {
 
   return (
     <>
-      <PageLoader ready={!!l} />
       <Header />
 
       <div className="wrap">
@@ -630,6 +670,7 @@ export default function Oglas({ isNew = false }) {
         </div>
       </div>
 
+      <Handoff loading={!l} skeleton={<OglasSkel />}>
       {l && (
         <div id="pageBody">
           {!editing && l.id && (
@@ -777,6 +818,7 @@ export default function Oglas({ isNew = false }) {
           )}
         </div>
       )}
+      </Handoff>
 
       {modal === "book" && l && slots && (
         <BookModal listing={l} slots={slots} mine={mine} onClose={() => setModal(null)} onBooked={refreshViewings} />

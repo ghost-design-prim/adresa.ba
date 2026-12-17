@@ -11,6 +11,8 @@ import { useAuth } from "../lib/auth.jsx";
 import { ROLE_LABELS, useStaff } from "../lib/staff.jsx";
 import { buildMeta, MUN_LABEL, num, vidikCount } from "../lib/format.js";
 import { DAY_FULL, DAY_SHORT, addDays, dateOf, dm, fmtTime, todaySarajevo, weekday } from "../lib/time.js";
+import Glide from "../components/Glide.jsx";
+import { Bone, Handoff, SkelRows } from "../components/Skeleton.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 const fmt = (n, deal) => num(n) + (deal === "najam" ? " KM/mj" : " KM");
@@ -36,7 +38,7 @@ function ListingsPanel({ listings, onChanged, ro }) {
     <div className="wrap panel" id="panelListings">
       <div className="panel-tools">
         {ro ? <span /> : <TLink className="cta-btn" to="/oglas/novi">+ Novi oglas</TLink>}
-        <input className="tool-search" id="listSearch" type="search" placeholder="Pretraži oglase…" aria-label="Pretraži oglase"
+        <input className="tool-search search-expand" id="listSearch" type="search" placeholder="Pretraži oglase…" aria-label="Pretraži oglase"
           value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <p className="hint tools-hint">{ro ? "Klik na oglas otvara njegovu stranicu." : "Klik na oglas otvara uređivanje. Promjene se odmah vide na Pretrazi."}</p>
@@ -122,6 +124,7 @@ function BlockPanel({ onDone, onCancel, upcoming }) {
   return (
     <div className="block-panel" id="blockPanel">
       <div className="bk-days" id="blDays">
+        <Glide active={day} kind="ring" />
         {[0, 1, 2, 3, 4, 5, 6].map((i) => {
           const d = addDays(t0, i);
           return (
@@ -190,6 +193,7 @@ function ViewingsPanel({ data, blocks, onChanged, ro }) {
   return (
     <div className="wrap panel" id="panelView">
       <div className="vw-strip" id="vwStrip">
+        <Glide active={filter} kind="ring" />
         {[0, 1, 2, 3, 4, 5, 6].map((i) => {
           const d = addDays(t0, i);
           const n = perDay[d] || 0;
@@ -386,6 +390,21 @@ export function NoAccess() {
 
 /* ---------------- page ---------------- */
 
+/** A tab's skeleton while its data loads: optional tool bar, then rows shaped like the tab's cards. */
+function PanelSkel({ tools = false, rows = 4, cls = "row-card" }) {
+  return (
+    <div className="wrap panel">
+      {tools && (
+        <div className="panel-tools">
+          <Bone w={128} h={40} r={100} />
+          <Bone w={240} h={40} r={100} className="skel-search" />
+        </div>
+      )}
+      <SkelRows n={rows} className={cls} thumb={cls === "row-card"} />
+    </div>
+  );
+}
+
 export default function Admin() {
   usePageStyle(css, "Admin — Adresa");
   const { user, ready, logout } = useAuth();
@@ -393,17 +412,17 @@ export default function Admin() {
   const navigate = useNavigate();
   const [tab, setTab] = useState("list");
   const [listings, setListings] = useState(null);
-  const [leads, setLeads] = useState([]);
-  const [viewings, setViewings] = useState({ upcoming: [], past: [] });
+  const [leads, setLeads] = useState(null);
+  const [viewings, setViewings] = useState(null);
   const [blocks, setBlocks] = useState([]);
-  const [people, setPeople] = useState([]);
+  const [people, setPeople] = useState(null);
 
   const load = useCallback(() => {
     api.get("/api/listings?sort=newest").then(setListings).catch(() => setListings([]));
-    api.get("/api/leads").then(setLeads).catch(() => {});
-    api.get("/api/admin/viewings").then(setViewings).catch(() => {});
+    api.get("/api/leads").then(setLeads).catch(() => setLeads((x) => x || []));
+    api.get("/api/admin/viewings").then(setViewings).catch(() => setViewings((x) => x || { upcoming: [], past: [] }));
     api.get("/api/admin/blocks").then(setBlocks).catch(() => {});
-    api.get("/api/admin/staff").then(setPeople).catch(() => {});
+    api.get("/api/admin/staff").then(setPeople).catch(() => setPeople((x) => x || []));
   }, []);
 
   // live refresh: new bookings and messages appear when you come back to the tab
@@ -418,22 +437,25 @@ export default function Admin() {
   }, [staff, load]);
 
   // The server refuses every admin call to anyone not on the staff list; this only picks the screen.
-  if (!ready) return <PageLoader ready={false} />;
-  if (!user) return <SignIn />;
-  if (!user.role) return <NoAccess />;
-  if (!staff) return <PageLoader ready={false} />;
+  // One loader for the whole page, always in the same place: when each state below rendered its own,
+  // React mounted a fresh loader for each, so it played, vanished for a frame and played again.
+  const checking = !ready || (user?.role && !staff);
+  const loader = <PageLoader key="loader" ready={!checking} />;
+  if (checking) return <>{loader}{null}</>;
+  if (!user) return <>{loader}<SignIn /></>;
+  if (!user.role) return <>{loader}<NoAccess /></>;
 
   const ro = !canChange;
   const tabs = [
     ["list", "tabListings", "Oglasi", listings?.length ?? 0],
-    ["leads", "tabLeads", "Upiti", leads.length],
-    ["view", "tabView", "Razgledi", viewings.upcoming.length],
-    ["team", "tabTeam", "Tim", people.length],
+    ["leads", "tabLeads", "Upiti", leads?.length ?? 0],
+    ["view", "tabView", "Razgledi", viewings?.upcoming.length ?? 0],
+    ["team", "tabTeam", "Tim", people?.length ?? 0],
   ];
 
   return (
     <>
-      <PageLoader ready={listings !== null} />
+      {loader}
       <AdminFrame right={(
         <>
           <span className="who" title={staff.email}>{staff.name || staff.email} · {ROLE_LABELS[staff.role] || staff.role}</span>
@@ -445,6 +467,7 @@ export default function Admin() {
             <h1>Upravljanje</h1>
             {ro && <p className="ro-note">Tvoja uloga je <b>Admin</b>: vidiš sve, ali ne možeš ništa mijenjati.</p>}
             <div className="tabs" role="tablist">
+              <Glide active={tab} kind="line" />
               {tabs.map(([key, id, label, n]) => (
                 <button key={key} className={"tab" + (tab === key ? " on" : "")} id={id} role="tab" aria-selected={tab === key}
                   onClick={() => { setTab(key); if (key === "view") load(); }}>
@@ -453,10 +476,26 @@ export default function Admin() {
               ))}
             </div>
           </div>
-          {tab === "list" && <ListingsPanel listings={listings || []} onChanged={load} ro={ro} />}
-          {tab === "leads" && <LeadsPanel leads={leads} onChanged={load} ro={ro} />}
-          {tab === "view" && <ViewingsPanel data={viewings} blocks={blocks} onChanged={load} ro={ro} />}
-          {tab === "team" && <TeamPanel people={people} me={staff} ro={ro} onChanged={load} />}
+          {tab === "list" && (
+            <Handoff loading={listings === null} skeleton={<PanelSkel tools rows={5} />}>
+              <ListingsPanel listings={listings || []} onChanged={load} ro={ro} />
+            </Handoff>
+          )}
+          {tab === "leads" && (
+            <Handoff loading={leads === null} skeleton={<PanelSkel rows={3} cls="lead-card" />}>
+              <LeadsPanel leads={leads || []} onChanged={load} ro={ro} />
+            </Handoff>
+          )}
+          {tab === "view" && (
+            <Handoff loading={viewings === null} skeleton={<PanelSkel rows={3} cls="vw-card" />}>
+              <ViewingsPanel data={viewings || { upcoming: [], past: [] }} blocks={blocks} onChanged={load} ro={ro} />
+            </Handoff>
+          )}
+          {tab === "team" && (
+            <Handoff loading={people === null} skeleton={<PanelSkel rows={3} />}>
+              <TeamPanel people={people || []} me={staff} ro={ro} onChanged={load} />
+            </Handoff>
+          )}
         </main>
       </AdminFrame>
     </>

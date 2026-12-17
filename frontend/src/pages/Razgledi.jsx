@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import css from "../styles/pages/razgledi.css?inline";
 import Header from "../components/Header.jsx";
-import PageLoader from "../components/PageLoader.jsx";
 import TLink from "../components/TLink.jsx";
 import { useAuth } from "../lib/auth.jsx";
 import { cancelViewing, fetchMyViewings } from "../lib/myViewings.js";
 import { favTick } from "../lib/sound.js";
 import { dayLabel, fmtTime, isUpcoming } from "../lib/time.js";
+import { Handoff, SkelRows } from "../components/Skeleton.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 export default function Razgledi() {
@@ -52,7 +52,6 @@ export default function Razgledi() {
 
   return (
     <>
-      <PageLoader ready={list !== null} />
       <Header />
       <section className="page-hero">
         <div className="wrap">
@@ -65,6 +64,7 @@ export default function Razgledi() {
         <p className="rz-count" id="rzCount">
           {up.length ? up.length + (up.length === 1 ? " ZAKAZAN RAZGLED" : " ZAKAZANA RAZGLEDA") : ""}
         </p>
+        <Handoff loading={list === null} skeleton={<SkelRows n={3} className="rz-card" thumb={false} />}>
         <div id="rzList">
           {error && <p className="rz-tip">{error}</p>}
           {list && !up.length && !past.length && (
@@ -80,6 +80,7 @@ export default function Razgledi() {
             <p className="rz-tip">Ako ti termin više ne odgovara, otkaži ga što ranije — oslobađa se za nekog drugog.</p>
           )}
         </div>
+        </Handoff>
       </main>
     </>
   );

@@ -6,6 +6,7 @@ class UserOut(BaseModel):
     email: str
     name: str
     phone: str | None = None
+    picture: str | None = None  # Google profile photo
     role: str | None = None  # owner / super_admin / admin when on the admin panel's staff list
 
 

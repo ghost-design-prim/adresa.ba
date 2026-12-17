@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import css from "../styles/pages/homepage.css?inline";
 import Footer from "../components/Footer.jsx";
 import Header from "../components/Header.jsx";
@@ -7,24 +8,32 @@ import Mark from "../components/Mark.jsx";
 import Select from "../components/Select.jsx";
 import TLink, { useTransitionNav } from "../components/TLink.jsx";
 import { api } from "../lib/api.js";
-import { navSound, revealSound } from "../lib/sound.js";
+import { revealSound } from "../lib/sound.js";
 import { LOC_OPTIONS, PRICE_RENT, PRICE_SALE, TYPE_OPTIONS } from "../lib/options.js";
+import Glide from "../components/Glide.jsx";
+import { Handoff, SkelCards } from "../components/Skeleton.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-/** The opening animation: corners snap in, the ring pulses, the wordmark opens, then the curtain lifts. */
+// The intro plays once, when a visit starts on the homepage: coming back to it (Kako radi, the logo, Back) skips it.
+let introSeen = false;
+
+/** The opening animation (about 1.1 s): corners snap in, the ring pulses, the wordmark opens, then the curtain lifts. */
 function Intro({ onHandoff }) {
-  const [phase, setPhase] = useState(reduceMotion() ? "done" : "idle");
+  // only when the visit starts on the homepage ("default" is the first address the app was opened at)
+  const firstPage = useLocation().key === "default";
+  const [phase, setPhase] = useState(reduceMotion() || introSeen || !firstPage ? "done" : "idle");
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
   const reveal = useCallback(() => {
     if (phaseRef.current === "lifting" || phaseRef.current === "done") return;
+    introSeen = true;
     revealSound();
     setPhase("lifting");
     onHandoff();
-    setTimeout(() => setPhase("done"), 870);
+    setTimeout(() => setPhase("done"), 420);
   }, [onHandoff]);
 
   useEffect(() => {
@@ -34,17 +43,17 @@ function Intro({ onHandoff }) {
   useEffect(() => () => document.body.classList.remove("intro-lock"), []);
 
   useEffect(() => {
-    if (reduceMotion()) return;
+    if (reduceMotion() || phaseRef.current === "done") return;
     let started = false;
     const timers = [];
     const start = () => {
       if (started) return;
       started = true;
       setPhase((p) => (p === "idle" ? "play" : p));
-      timers.push(setTimeout(reveal, 2550));
+      timers.push(setTimeout(reveal, 640));
     };
     document.fonts?.ready.then(() => timers.push(setTimeout(start, 60)));
-    timers.push(setTimeout(start, 900));
+    timers.push(setTimeout(start, 300));
     const onKey = (e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") reveal(); };
     window.addEventListener("keydown", onKey);
     return () => { timers.forEach(clearTimeout); window.removeEventListener("keydown", onKey); };
@@ -75,7 +84,6 @@ function Intro({ onHandoff }) {
 export default function Homepage() {
   usePageStyle(css, "Adresa — Fer cijena. Prava adresa.");
   const go = useTransitionNav();
-  const [introKey, setIntroKey] = useState(0);
   const [handoff, setHandoff] = useState(false);
   const [deal, setDeal] = useState("prodaja");
   const [loc, setLoc] = useState("any");
@@ -90,17 +98,9 @@ export default function Homepage() {
 
   const onHandoff = useCallback(() => setHandoff(true), []);
 
-  // Clicking the logo on the homepage starts it fresh, intro included (as in the design).
+  // Clicking the logo on the homepage goes back to the top (the intro plays only on the first visit).
   const onBrand = () => {
-    window.scrollTo(0, 0);
-    if (reduceMotion()) return;
-    navSound();
-    document.body.classList.add("page-exit");
-    setTimeout(() => {
-      document.body.classList.remove("page-exit");
-      setHandoff(false);
-      setIntroKey((k) => k + 1);
-    }, 230);
+    window.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" });
   };
 
   const goSearch = () => {
@@ -116,7 +116,7 @@ export default function Homepage() {
 
   return (
     <>
-      <Intro key={introKey} onHandoff={onHandoff} />
+      <Intro onHandoff={onHandoff} />
       <Header onBrandClick={onBrand} brandClass={handoff ? "handoff" : ""} howHref="#how" />
 
       <section className="hero">
@@ -124,6 +124,7 @@ export default function Homepage() {
           <h1>Fer cijena.<br /><em>Prava adresa.</em></h1>
           <p>Kupi, iznajmi ili prodaj nekretninu u Sarajevu — svaka fotografisana profesionalno, svaka cijena zagarantovana.</p>
           <div className="deal-toggle" role="tablist" aria-label="Vrsta oglasa">
+            <Glide active={deal} />
             {[["prodaja", "Kupovina"], ["najam", "Najam"]].map(([d, label]) => (
               <button key={d} type="button" className={"deal-btn" + (deal === d ? " on" : "")} aria-selected={deal === d}
                 onClick={() => setDeal(d)}>{label}</button>
@@ -183,12 +184,14 @@ export default function Homepage() {
             <h2>Istaknute nekretnine</h2>
             <TLink className="see-all" to="/pretraga">Sve nekretnine →</TLink>
           </div>
-          <div className="listing-grid">
-            {featured?.map((l) => <ListingCard key={l.id} listing={l} carousel={false} fav={false} />)}
-            {featured && !featured.length && (
-              <div className="empty-state"><p>Uskoro nove nekretnine.</p></div>
-            )}
-          </div>
+          <Handoff loading={featured === null} skeleton={<div className="listing-grid"><SkelCards n={4} /></div>}>
+            <div className="listing-grid">
+              {featured?.map((l) => <ListingCard key={l.id} listing={l} carousel={false} fav={false} />)}
+              {featured && !featured.length && (
+                <div className="empty-state"><p>Uskoro nove nekretnine.</p></div>
+              )}
+            </div>
+          </Handoff>
         </div>
       </section>
 

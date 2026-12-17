@@ -30,17 +30,32 @@ function LegacyOglas() {
   return <Navigate to={id ? `/oglas/${encodeURIComponent(id)}${p.get("edit") === "1" ? "?edit=1" : ""}` : "/pretraga"} replace />;
 }
 
+/** Content above a #section can still grow for a moment (listings arriving): keep the section in view
+ *  for a second, unless the visitor scrolls on their own. */
+function keepInView(el) {
+  let stop = false;
+  const end = () => { stop = true; ro.disconnect(); };
+  const ro = new ResizeObserver(() => { if (!stop) el.scrollIntoView(); });
+  ro.observe(document.body);
+  const t = setTimeout(end, 1200);
+  const opts = { once: true, passive: true };
+  ["wheel", "touchstart", "keydown", "mousedown"].forEach((ev) => window.addEventListener(ev, end, opts));
+  return () => { clearTimeout(t); end(); ["wheel", "touchstart", "keydown", "mousedown"].forEach((ev) => window.removeEventListener(ev, end)); };
+}
+
 /** After each page change: fade back in, then go to the top (or to the #section in the link). */
 function PageChange() {
-  const { pathname, search, hash } = useLocation();
+  const { pathname, search, hash, key } = useLocation();
+  // keyed on every navigation, even to the address already open (a second click on the same link):
+  // otherwise the fade-out that TLink starts is never undone and the page stays blank
   useLayoutEffect(() => {
     document.body.classList.remove("page-exit");
     if (hash) {
       const el = document.getElementById(hash.slice(1));
-      if (el) { el.scrollIntoView(); return; }
+      if (el) { el.scrollIntoView(); return keepInView(el); }
     }
     window.scrollTo(0, 0);
-  }, [pathname, search, hash]);
+  }, [pathname, search, hash, key]);
   useEffect(() => {
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   }, []);
@@ -48,11 +63,11 @@ function PageChange() {
 }
 
 export default function App() {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   return (
     <>
       <PageChange />
-      <div className="page-root" key={pathname}>
+      <div className={"page-root" + (state?.instant ? " no-fade" : "")} key={pathname}>
         <Routes>
           <Route path="/" element={<Homepage />} />
           <Route path="/pretraga" element={<Pretraga />} />
