@@ -2,7 +2,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .conftest import make_client, needs_db
+from .conftest import make_client, needs_db, sign_in
 
 pytestmark = needs_db
 
@@ -89,7 +89,7 @@ def test_photos(admin, client):
 
 def test_favorites(client):
     with make_client() as c:
-        c.post("/api/auth/register", json={"name": "F", "email": "fav@example.com", "password": "lozinka123"})
+        sign_in(c, "fav@example.com", "F")
         assert c.post("/api/favorites", json={"ids": [2, 1, 99999]}).status_code == 204
         assert c.post("/api/favorites", json={"ids": [1]}).status_code == 204  # twice is fine
         assert sorted(l["id"] for l in c.get("/api/favorites").json()) == [1, 2]

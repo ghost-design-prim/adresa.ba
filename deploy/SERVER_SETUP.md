@@ -164,7 +164,7 @@ database password. Open the settings file with `nano .env` and fill in:
 
 ```
 DB_PASSWORD=<the 64 characters you just made>
-GOOGLE_CLIENT_ID=<from Google Cloud Console, see README "Admin panel sign-in">
+GOOGLE_CLIENT_ID=<from Google Cloud Console, see README "Sign-in with Google">
 GOOGLE_CLIENT_SECRET=<from Google Cloud Console>
 OWNER_EMAIL=<your Gmail>
 SITE_ADDRESS=adresa.ba

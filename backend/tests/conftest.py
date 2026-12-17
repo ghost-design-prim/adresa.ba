@@ -1,6 +1,6 @@
 """Test setup.
 
-The rule tests (slots, passwords, safety) need nothing.
+The rule tests (slots, safety, Google tokens) need nothing.
 The API tests need an EMPTY PostgreSQL database; point TEST_DATABASE_URL at one, e.g.
     TEST_DATABASE_URL=postgresql+psycopg://adresa:adresa@localhost:5432/adresa_test pytest
 Without it they are skipped. Never point it at your real database: the tests delete everything.
@@ -39,30 +39,39 @@ def make_client(app_header=True):
     return TestClient(app, base_url="https://testserver", headers=headers)
 
 
-def sign_in_staff(c, email, role=None):
-    """Sign the pretend browser in to the admin panel as `email` (what a Google sign-in ends with).
-    With a role, the address is put on the staff list first."""
+def sign_in(c, email, name=None):
+    """Sign the pretend browser in as the account with `email` (what a Google sign-in ends with),
+    making the account if it doesn't exist yet."""
     from sqlalchemy import select
 
-    from app.core.auth import STAFF_COOKIE, sign
+    from app.core.auth import SESSION_COOKIE, sign
     from app.core.database import SessionLocal
-    from app.models import Staff
+    from app.models import User
 
     with SessionLocal() as db:
-        staff = db.scalar(select(Staff).where(Staff.email == email))
-        if staff is None:
-            staff = Staff(email=email, role=role)
-            db.add(staff)
+        user = db.scalar(select(User).where(User.email == email))
+        if user is None:
+            user = User(email=email, name=name or email.split("@")[0])
+            db.add(user)
             db.commit()
-        token = sign({"typ": "staff", "sub": str(staff.id)}, minutes=60)
-    c.cookies.set(STAFF_COOKIE, token)
+        token = sign({"typ": "session", "sub": str(user.id), "gen": user.session_gen}, minutes=60)
+    c.cookies.set(SESSION_COOKIE, token)
     return c
 
 
-def login(c, email, password):
-    r = c.post("/api/auth/login", json={"email": email, "password": password})
-    assert r.status_code == 200, r.text
-    return r.json()
+def sign_in_staff(c, email, role=None):
+    """Sign in as `email`; with a role, the address is put on the admin panel's staff list first."""
+    from sqlalchemy import select
+
+    from app.core.database import SessionLocal
+    from app.models import Staff
+
+    if role:
+        with SessionLocal() as db:
+            if db.scalar(select(Staff).where(Staff.email == email)) is None:
+                db.add(Staff(email=email, role=role))
+                db.commit()
+    return sign_in(c, email)
 
 
 @pytest.fixture(scope="module")
@@ -88,11 +97,10 @@ def _fresh_limits():
     if not TEST_DATABASE_URL:
         yield
         return
-    from app.routers.admin_auth import google_limit
-    from app.routers.auth import sign_in_limit
+    from app.routers.auth import google_limit
     from app.routers.leads import lead_limit
     from app.routers.viewings import booking_limit
 
-    for limit in (sign_in_limit, google_limit, lead_limit, booking_limit):
+    for limit in (google_limit, lead_limit, booking_limit):
         limit.reset()
     yield

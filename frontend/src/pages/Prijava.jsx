@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import css from "../styles/pages/prijava.css?inline";
+import GoogleButton, { SIGN_IN_ERRORS } from "../components/GoogleButton.jsx";
 import Header from "../components/Header.jsx";
 import Mark from "../components/Mark.jsx";
 import PageLoader from "../components/PageLoader.jsx";
@@ -38,31 +39,14 @@ function FavList() {
 
 export default function Prijava() {
   usePageStyle(css, "Prijava — Adresa");
-  const { user, ready, login, register, logout } = useAuth();
+  const { user, ready, logout } = useAuth();
   const navigate = useNavigate();
-  const [tab, setTab] = useState("login");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(() => SIGN_IN_ERRORS[new URLSearchParams(window.location.search).get("error")] || "");
 
-  const finish = () => navigate("/");
-
-  const onLogin = async (e) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    setBusy(true); setError("");
-    try { finish(await login(f.get("email").trim(), f.get("password"))); }
-    catch (err) { setError(err.message); }
-    finally { setBusy(false); }
-  };
-  const onRegister = async (e) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    setBusy(true); setError("");
-    try { finish(await register(f.get("name").trim(), f.get("email").trim(), f.get("password"))); }
-    catch (err) { setError(err.message); }
-    finally { setBusy(false); }
-  };
-  const switchTab = (t) => { setTab(t); setError(""); };
+  // a failed sign-in lands on /prijava?error=…: drop it from the address once shown
+  useEffect(() => {
+    if (window.location.search) navigate("/prijava", { replace: true });
+  }, [navigate]);
 
   return (
     <>
@@ -85,45 +69,12 @@ export default function Prijava() {
           )}
 
           {ready && !user && (
-            <div id="authForms">
-              <div className="auth-tabs" role="tablist">
-                <button className={"auth-tab" + (tab === "login" ? " on" : "")} id="tabLogin" type="button" role="tab"
-                  aria-selected={tab === "login"} onClick={() => switchTab("login")}>Prijava</button>
-                <button className={"auth-tab" + (tab === "reg" ? " on" : "")} id="tabReg" type="button" role="tab"
-                  aria-selected={tab === "reg"} onClick={() => switchTab("reg")}>Registracija</button>
-              </div>
-
+            <div id="authForms" className="auth-google">
+              <h2>Prijava</h2>
+              <p className="auth-lead">Prijavi se ili napravi račun jednim klikom, svojim Google računom. Sačuvane nekretnine
+                i razgledi tada te prate na svakom uređaju.</p>
               <p className={"auth-err" + (error ? " show" : "")} id="authErr">{error}</p>
-
-              {tab === "login" ? (
-                <form id="loginForm" onSubmit={onLogin}>
-                  <div className="form-field">
-                    <label htmlFor="lMail">Email</label>
-                    <input id="lMail" name="email" type="email" required autoComplete="email" />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="lPass">Lozinka</label>
-                    <input id="lPass" name="password" type="password" required autoComplete="current-password" />
-                  </div>
-                  <button className="form-submit" type="submit" disabled={busy}>Prijavi se →</button>
-                </form>
-              ) : (
-                <form id="regForm" onSubmit={onRegister}>
-                  <div className="form-field">
-                    <label htmlFor="rName">Ime i prezime</label>
-                    <input id="rName" name="name" type="text" required autoComplete="name" />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="rMail">Email</label>
-                    <input id="rMail" name="email" type="email" required autoComplete="email" />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="rPass">Lozinka (min. 8 znakova)</label>
-                    <input id="rPass" name="password" type="password" required minLength="8" autoComplete="new-password" />
-                  </div>
-                  <button className="form-submit" type="submit" disabled={busy}>Napravi račun →</button>
-                </form>
-              )}
+              <GoogleButton next="/" onError={setError} />
             </div>
           )}
         </div>

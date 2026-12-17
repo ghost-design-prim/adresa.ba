@@ -6,6 +6,8 @@ import PageLoader from "../components/PageLoader.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import TLink, { useTransitionNav } from "../components/TLink.jsx";
 import { api, photoUrl } from "../lib/api.js";
+import GoogleButton, { GoogleLogo } from "../components/GoogleButton.jsx";
+import { useAuth } from "../lib/auth.jsx";
 import { ROLE_LABELS, useStaff } from "../lib/staff.jsx";
 import { buildMeta, MUN_LABEL, num, vidikCount } from "../lib/format.js";
 import { DAY_FULL, DAY_SHORT, addDays, dateOf, dm, fmtTime, todaySarajevo, weekday } from "../lib/time.js";
@@ -255,6 +257,12 @@ function TeamPanel({ people, me, ro, onChanged }) {
   const [role, setRole] = useState("admin");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [accounts, setAccounts] = useState([]);
+
+  // people who have already signed in to the site, to pick from (any address can still be typed)
+  useEffect(() => {
+    if (!ro) api.get("/api/admin/staff/accounts").then(setAccounts).catch(() => {});
+  }, [ro, people]);
 
   const add = async (e) => {
     e.preventDefault();
@@ -276,7 +284,10 @@ function TeamPanel({ people, me, ro, onChanged }) {
       {!ro && (
         <form className="team-add" onSubmit={add}>
           <input className="tool-search" type="email" required placeholder="Gmail adresa…" aria-label="Email adresa"
-            value={email} onChange={(e) => setEmail(e.target.value)} />
+            list="teamAccounts" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <datalist id="teamAccounts">
+            {accounts.map((a) => <option key={a.email} value={a.email}>{a.name}</option>)}
+          </datalist>
           <select className="team-role" aria-label="Uloga" value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="admin">Admin — samo pregled</option>
             <option value="super_admin">Super admin — sve</option>
@@ -286,7 +297,8 @@ function TeamPanel({ people, me, ro, onChanged }) {
       )}
       {error && <p className="team-err">{error}</p>}
       <p className="hint tools-hint">
-        Prijava je Google računom s tom adresom, bez pozivnice. <b>Admin</b> vidi sve, ali ne može ništa mijenjati.{" "}
+        Izaberi nekoga ko se već prijavio na stranicu ili upiši bilo koju Gmail adresu: ta osoba se prijavljuje
+        Google računom kao i svi ostali, bez pozivnice, i u meniju dobija „Admin stranica”. <b>Admin</b> vidi sve, ali ne može ništa mijenjati.{" "}
         <b>Super admin</b> može sve što i vlasnik. Vlasnik se mijenja samo na serveru (OWNER_EMAIL).
       </p>
       <div id="teamRows">
@@ -317,14 +329,6 @@ function TeamPanel({ people, me, ro, onChanged }) {
 
 /* ---------------- sign-in, no access ---------------- */
 
-const SIGN_IN_ERRORS = {
-  cancelled: "Prijava je otkazana.",
-  expired: "Prijava je trajala predugo ili je prekinuta. Pokušaj ponovo.",
-  google: "Google prijava nije uspjela. Pokušaj ponovo.",
-  google_off: "Google prijava još nije podešena na ovom serveru.",
-  too_many: "Previše pokušaja prijave. Pričekaj 10 minuta i pokušaj ponovo.",
-};
-
 function AdminFrame({ children, right }) {
   return (
     <>
@@ -341,9 +345,7 @@ function AdminFrame({ children, right }) {
 }
 
 function SignIn() {
-  const [config, setConfig] = useState(null);
-  const [error, setError] = useState(() => SIGN_IN_ERRORS[new URLSearchParams(window.location.search).get("error")] || "");
-  useEffect(() => { api.get("/api/admin/auth/config").then(setConfig).catch((e) => setError(e.message)); }, []);
+  const [error, setError] = useState("");
   return (
     <AdminFrame>
       <main className="wrap gate">
@@ -352,16 +354,7 @@ function SignIn() {
           <h1>Admin panel</h1>
           <p>Prijavi se Google računom koji je na listi.</p>
           {error && <p className="team-err">{error}</p>}
-          {config?.google_here && (
-            <a className="google-btn" href="/api/admin/auth/google/start"><GoogleLogo />Prijava s Google računom</a>
-          )}
-          {config?.google && !config.google_here && (
-            <p className="hint">Google prijava ne radi na IP adresi. Otvori stranicu na njenoj adresi (npr. https://localhost ili adresa.ba).</p>
-          )}
-          {config && !config.google && (
-            <p className="hint">Google prijava još nije podešena: upiši GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET i OWNER_EMAIL
-              u .env (README, „Prijava u admin panel”) i ponovo pokreni aplikaciju.</p>
-          )}
+          <GoogleButton next="/admin" onError={setError} />
         </div>
       </main>
     </AdminFrame>
@@ -370,6 +363,8 @@ function SignIn() {
 
 export function NoAccess() {
   usePageStyle(css, "Nema pristupa — Adresa");
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   return (
     <AdminFrame>
       <main className="wrap gate">
@@ -378,7 +373,9 @@ export function NoAccess() {
           <h1>Nema pristupa</h1>
           <p>Ovaj Google račun nije na listi za admin panel. Ako treba da imaš pristup, javi se vlasniku ili super adminu.</p>
           <div className="gate-actions">
-            <a className="google-btn" href="/api/admin/auth/google/start"><GoogleLogo />Probaj drugi račun</a>
+            <button className="google-btn" type="button" onClick={async () => { await logout(); navigate("/admin"); }}>
+              <GoogleLogo />Probaj drugi račun
+            </button>
             <TLink className="mini-btn" to="/">Na početnu</TLink>
           </div>
         </div>
@@ -387,22 +384,12 @@ export function NoAccess() {
   );
 }
 
-function GoogleLogo() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z" />
-      <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z" />
-      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.8 6.1C6.6 42.6 14.6 48 24 48z" />
-    </svg>
-  );
-}
-
 /* ---------------- page ---------------- */
 
 export default function Admin() {
   usePageStyle(css, "Admin — Adresa");
-  const { staff, ready, canChange, logout } = useStaff();
+  const { user, ready, logout } = useAuth();
+  const { staff, canChange } = useStaff();
   const navigate = useNavigate();
   const [tab, setTab] = useState("list");
   const [listings, setListings] = useState(null);
@@ -410,11 +397,6 @@ export default function Admin() {
   const [viewings, setViewings] = useState({ upcoming: [], past: [] });
   const [blocks, setBlocks] = useState([]);
   const [people, setPeople] = useState([]);
-
-  // a fresh sign-in lands on /admin?error=… or /admin: drop the error from the address once shown
-  useEffect(() => {
-    if (staff && window.location.search) navigate("/admin", { replace: true });
-  }, [staff, navigate]);
 
   const load = useCallback(() => {
     api.get("/api/listings?sort=newest").then(setListings).catch(() => setListings([]));
@@ -435,8 +417,11 @@ export default function Admin() {
     return () => { document.removeEventListener("visibilitychange", on); window.removeEventListener("focus", on); clearInterval(t); };
   }, [staff, load]);
 
+  // The server refuses every admin call to anyone not on the staff list; this only picks the screen.
   if (!ready) return <PageLoader ready={false} />;
-  if (!staff) return <SignIn />;
+  if (!user) return <SignIn />;
+  if (!user.role) return <NoAccess />;
+  if (!staff) return <PageLoader ready={false} />;
 
   const ro = !canChange;
   const tabs = [
@@ -452,7 +437,7 @@ export default function Admin() {
       <AdminFrame right={(
         <>
           <span className="who" title={staff.email}>{staff.name || staff.email} · {ROLE_LABELS[staff.role] || staff.role}</span>
-          <button className="logout-btn" id="logoutBtn" type="button" onClick={async () => { await logout(); navigate("/admin"); }}>Odjava</button>
+          <button className="logout-btn" id="logoutBtn" type="button" onClick={async () => { await logout(); navigate("/"); }}>Odjava</button>
         </>
       )}>
         <main id="adminMain">

@@ -3,7 +3,6 @@ from datetime import date
 
 import pytest
 
-from app.core.passwords import hash_password, verify_password
 from app.core.safety import UnsafeSetup, check_setup
 from app.services.viewings import phone_key, slot_times
 
@@ -29,15 +28,6 @@ def test_summer_time_offset():
 
 def test_phone_key_ignores_formatting():
     assert phone_key("+387 61 111-222") == phone_key("0038761111222") == phone_key("061/111 222") == "061111222"
-
-
-def test_password_hashing():
-    h = hash_password("tajna-lozinka")
-    assert h.startswith("scrypt$") and "tajna" not in h
-    assert verify_password("tajna-lozinka", h)
-    assert not verify_password("pogresna", h)
-    assert not verify_password("x", None)
-    assert not verify_password("x", "garbage")
 
 
 def test_setup_check_local_allows_anything():

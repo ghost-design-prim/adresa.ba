@@ -5,6 +5,7 @@ import PageLoader from "../components/PageLoader.jsx";
 import TLink from "../components/TLink.jsx";
 import { useAuth } from "../lib/auth.jsx";
 import { useFavorites } from "../lib/favorites.jsx";
+import { ROLE_LABELS } from "../lib/staff.jsx";
 import { setThemeMode, themeMode } from "../lib/theme.js";
 import usePageStyle from "../lib/usePageStyle.js";
 
@@ -47,7 +48,8 @@ export default function Postavke() {
               <>
                 <div className="acc-row"><span className="acc-k">Ime</span><span className="acc-v">{user.name || "—"}</span></div>
                 <div className="acc-row"><span className="acc-k">Email</span><span className="acc-v">{user.email}</span></div>
-                <div className="acc-row"><span className="acc-k">Uloga</span><span className="acc-v">{user.role === "admin" ? "Administrator" : "Korisnik"}</span></div>
+                <div className="acc-row"><span className="acc-k">Prijava</span><span className="acc-v">Google račun</span></div>
+                <div className="acc-row"><span className="acc-k">Uloga</span><span className="acc-v">{ROLE_LABELS[user.role] || "Korisnik"}</span></div>
               </>
             ) : (
               <p className="login-nudge">Nisi prijavljen/a. <TLink to="/prijava">Prijavi se</TLink> da vidiš podatke računa.</p>

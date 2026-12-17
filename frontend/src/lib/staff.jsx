@@ -1,17 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, STAFF_SIGNED_OUT_EVENT } from "./api.js";
+import { api } from "./api.js";
+import { useAuth } from "./auth.jsx";
 
-/** The admin panel sign-in (Google), separate from the site account in auth.jsx. */
+/** The signed-in account's place on the admin panel's staff list (role), or null. The sign-in itself
+ *  is the same Google sign-in as for everyone (auth.jsx). The server checks every admin call anyway. */
 const StaffContext = createContext(null);
 export const useStaff = () => useContext(StaffContext);
 
 export const ROLE_LABELS = { owner: "Vlasnik", super_admin: "Super admin", admin: "Admin" };
 
 export function StaffProvider({ children }) {
+  const { user, ready: userReady } = useAuth();
   const [staff, setStaff] = useState(null);
   const [ready, setReady] = useState(false);
 
   const refresh = useCallback(async () => {
+    if (!user) { setStaff(null); setReady(userReady); return; }
     try {
       setStaff((await api.get("/api/admin/auth/me")) || null);
     } catch {
@@ -19,25 +23,15 @@ export function StaffProvider({ children }) {
     } finally {
       setReady(true);
     }
-  }, []);
+  }, [user, userReady]);
 
-  useEffect(() => {
-    refresh();
-    const onOut = () => setStaff(null);
-    window.addEventListener(STAFF_SIGNED_OUT_EVENT, onOut);
-    return () => window.removeEventListener(STAFF_SIGNED_OUT_EVENT, onOut);
-  }, [refresh]);
-
-  const logout = async () => {
-    try { await api.post("/api/admin/auth/logout"); } catch { /* signed out anyway */ }
-    setStaff(null);
-  };
+  useEffect(() => { refresh(); }, [refresh]);
 
   // super admins and the owner can change things; admins can only look
   const canChange = !!staff?.can_change;
 
   return (
-    <StaffContext.Provider value={{ staff, ready, canChange, logout, refresh }}>
+    <StaffContext.Provider value={{ staff, ready, canChange, refresh }}>
       {children}
     </StaffContext.Provider>
   );

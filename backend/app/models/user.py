@@ -7,14 +7,20 @@ from ..core.database import Base
 
 
 class User(Base):
-    """A visitor's account on the public site (saved listings, viewings). The admin panel uses Staff."""
+    """An account on the site (saved listings, viewings). Everyone signs in with Google; `google_sub` is
+    Google's id for that account. Whether the account may open the admin panel is on the staff list
+    (Staff), found by email.
+
+    There are no passwords: email and password sign-in was removed when Google sign-in became the
+    only way in (the old code is in git history, before migration 0004). Further ways to sign in may
+    be added later; each should get its own column here, like google_sub."""
 
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True)
     name: Mapped[str] = mapped_column(String(200))
-    password_hash: Mapped[str] = mapped_column(String(300))
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     session_gen: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, SIGNED_OUT_EVENT } from "./api.js";
 
+/** The signed-in account (Google sign-in), or null. `user.role` is its admin panel role, if any. */
+
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
@@ -25,15 +27,9 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onOut);
   }, [refresh]);
 
-  const login = async (email, password) => {
-    const u = await api.post("/api/auth/login", { email, password });
-    setUser(u);
-    return u;
-  };
-  const register = async (name, email, password) => {
-    const u = await api.post("/api/auth/register", { name, email, password });
-    setUser(u);
-    return u;
+  // Everyone signs in with Google: the browser goes to Google and comes back to `next`.
+  const signIn = (next = window.location.pathname) => {
+    window.location.assign(`/api/auth/google/start?next=${encodeURIComponent(next)}`);
   };
   const logout = async () => {
     try { await api.post("/api/auth/logout"); } catch { /* signed out anyway */ }
@@ -41,7 +37,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, register, logout, refresh }}>
+    <AuthContext.Provider value={{ user, ready, signIn, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );

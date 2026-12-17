@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/auth.jsx";
-import { useStaff } from "../lib/staff.jsx";
 import TLink, { useTransitionNav } from "./TLink.jsx";
 
 export default function ProfileMenu() {
   const { user, logout } = useAuth();
-  const { staff } = useStaff();
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   const btn = useRef(null);
@@ -55,10 +53,10 @@ export default function ProfileMenu() {
             <svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3" /><circle cx="4" cy="12" r="2" /><circle cx="12" cy="10" r="2" /><circle cx="20" cy="14" r="2" /></svg>
             <span>Postavke</span>
           </TLink>
-          {staff && (
+          {user.role && (  /* owner, super admin, admin; the server checks again on every admin call */
             <TLink className="ppro-item" to="/admin" role="menuitem">
               <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.4-2.9 8.2-7 10-4.1-1.8-7-5.6-7-10V6z" /></svg>
-              <span>Admin panel</span>
+              <span>Admin stranica</span>
             </TLink>
           )}
           <button className="ppro-item ppro-out" type="button" role="menuitem" onClick={() => { setOpen(false); logout(); }}>

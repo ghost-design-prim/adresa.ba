@@ -1,9 +1,5 @@
-"""The admin panel's people and roles, and the Google sign-in flow (with Google faked)."""
-from urllib.parse import parse_qs, urlsplit
-
-import pytest
-
-from .conftest import OWNER_EMAIL, make_client, needs_db, sign_in_staff
+"""The admin panel's people and roles. (Google sign-in itself is in test_auth.py.)"""
+from .conftest import OWNER_EMAIL, make_client, needs_db, sign_in, sign_in_staff
 
 pytestmark = needs_db
 
@@ -26,6 +22,24 @@ def test_not_signed_in(client):
     with make_client() as c:
         assert c.get("/api/admin/auth/me").json() is None
         assert c.get("/api/leads").status_code == 401
+
+
+def test_signed_in_but_not_on_the_list(client):
+    with make_client() as c:
+        sign_in(c, "visitor@example.com")
+        assert c.get("/api/admin/auth/me").json() is None
+        assert c.get("/api/leads").status_code == 403
+        assert c.get("/api/admin/staff").status_code == 403
+
+
+def test_accounts_to_pick_from(admin):
+    with make_client() as c:
+        sign_in(c, "picked@example.com", "Picked Person")
+    accounts = admin.get("/api/admin/staff/accounts").json()
+    assert {"email": "picked@example.com", "name": "Picked Person"} in accounts
+    assert OWNER_EMAIL not in [a["email"] for a in accounts]
+    admin.post("/api/admin/staff", json={"email": "picked@example.com", "role": "admin"})
+    assert "picked@example.com" not in [a["email"] for a in admin.get("/api/admin/staff/accounts").json()]
 
 
 def test_owner_adds_people_with_roles(admin):
@@ -83,7 +97,7 @@ def test_removing_someone_signs_them_out(admin):
         sign_in_staff(c, "gone@example.com")
         assert c.get("/api/leads").status_code == 200
         assert admin.delete(f"/api/admin/staff/{_id(admin, 'gone@example.com')}").status_code == 204
-        assert c.get("/api/leads").status_code == 401
+        assert c.get("/api/leads").status_code == 403  # still signed in to the site, no longer staff
         assert c.get("/api/admin/auth/me").json() is None
 
 
@@ -99,64 +113,10 @@ def test_changing_owner_email_replaces_the_owner(admin):
             sign_in_staff(c, "new-owner@example.com")
             roles = {p["email"]: p["role"] for p in c.get("/api/admin/staff").json()}
         assert roles["new-owner@example.com"] == "owner" and OWNER_EMAIL not in roles
+        assert admin.get("/api/admin/auth/me").json() is None  # the old owner lost access
+        assert admin.get("/api/leads").status_code == 403
     finally:
         auth.OWNER_EMAIL = OWNER_EMAIL
         with SessionLocal() as db:
             auth.ensure_owner(db)
-    assert admin.get("/api/admin/auth/me").json() is None  # the old owner row was removed
-    sign_in_staff(admin, OWNER_EMAIL)
-    assert admin.get("/api/admin/auth/me").json()["role"] == "owner"
-
-
-# ---- the Google round trip, with Google itself faked ----
-
-@pytest.fixture
-def fake_google(monkeypatch):
-    from app.core import google
-
-    who = {"email": OWNER_EMAIL}
-    monkeypatch.setattr(google, "enabled", lambda: True)
-    monkeypatch.setattr(google, "exchange_code", lambda code, verifier, uri: "id-token")
-    monkeypatch.setattr(google, "verify_id_token", lambda token, nonce: {**who, "name": "Google Name"})
-    return who
-
-
-def _round_trip(c, state=None):
-    r = c.get("/api/admin/auth/google/start", follow_redirects=False)
-    assert r.status_code == 303
-    q = parse_qs(urlsplit(r.headers["location"]).query)
-    assert q["code_challenge_method"] == ["S256"]
-    return c.get("/api/admin/auth/google/callback", params={"code": "c", "state": state or q["state"][0]},
-                 follow_redirects=False)
-
-
-def test_google_sign_in_on_the_list(client, fake_google):
-    with make_client() as c:
-        r = _round_trip(c)
-        assert r.headers["location"] == "/admin"
-        me = c.get("/api/admin/auth/me").json()
-        assert me["email"] == OWNER_EMAIL and me["name"] == "Google Name"
-        assert c.post("/api/admin/auth/logout").status_code == 204
-        assert c.get("/api/admin/auth/me").json() is None
-
-
-def test_google_sign_in_not_on_the_list(client, fake_google):
-    fake_google["email"] = "stranger@gmail.com"
-    with make_client() as c:
-        r = _round_trip(c)
-        assert r.headers["location"] == "/admin/nema-pristupa"
-        assert c.get("/api/admin/auth/me").json() is None
-
-
-def test_google_sign_in_with_wrong_state(client, fake_google):
-    with make_client() as c:
-        r = _round_trip(c, state="forged")
-        assert r.headers["location"] == "/admin?error=expired"
-        assert c.get("/api/admin/auth/me").json() is None
-
-
-def test_google_off_without_keys(client):
-    with make_client() as c:
-        assert c.get("/api/admin/auth/config").json()["google"] is False
-        r = c.get("/api/admin/auth/google/start", follow_redirects=False)
-        assert r.headers["location"] == "/admin?error=google_off"
+    assert admin.get("/api/admin/auth/me").json()["role"] == "owner"  # back, without signing in again

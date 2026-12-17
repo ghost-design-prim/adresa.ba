@@ -1,6 +1,7 @@
-"""The people who may open the admin panel. They sign in with Google; the email is what matters.
+"""The people who may open the admin panel, by email, with a role.
 
-They are separate from the public site's accounts (users), which sign in with email and password.
+Everyone signs in to the site with Google (users). A signed-in account whose email is on this list
+gets that role in the admin panel. People can be put on the list before they first sign in.
 """
 from datetime import datetime
 

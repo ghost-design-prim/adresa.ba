@@ -3,7 +3,7 @@
 A real-estate site for Sarajevo: buy and rent listings, search, saved favorites, viewing bookings,
 contact and "sell with us" forms, and an admin panel. The frontend is React (a page-by-page
 recreation of the Adresa HTML design). The backend is FastAPI with PostgreSQL. It uses the same
-architecture as fiki-rentals-app. The admin panel signs in with Google, like fiki-rentals-app.
+architecture as fiki-rentals-app. Everyone signs in with Google, like fiki-rentals-app.
 
 **Version: 0.1.0-beta.** See [CHANGELOG.md](CHANGELOG.md) for what's in each version and
 [ROADMAP.md](ROADMAP.md) for the plan to 1.0. The version is shown in the site footer and at
@@ -13,7 +13,7 @@ architecture as fiki-rentals-app. The admin panel signs in with Google, like fik
 
 ```
 backend/    FastAPI + SQLAlchemy + Alembic (Python 3.12)
-  app/core       config, database, migrations, password hashing, sessions, rate limits, startup safety checks
+  app/core       config, database, migrations, Google sign-in, sessions, rate limits, startup safety checks
   app/models     users, listings, photos, favorites, leads (messages), viewings, blocked slots, app settings
   app/services   business rules (routers stay thin)
   app/routers    /api/auth, /api/listings, /api/favorites, /api/leads, /api/viewings, /api/admin/*
@@ -38,10 +38,10 @@ deploy/     server hardening, low-memory tweaks, ship script and a step-by-step 
 | `/kontakt`, `/o-nama`, `/provizija` | Contact form, about, commission |
 | `/sacuvano` | Saved listings (works without an account) |
 | `/razgledi` | My booked viewings, with cancel |
-| `/prijava` | Sign in / register |
-| `/postavke` | Account settings (name, password) |
-| `/admin` | Admin (Google sign-in): listings, messages, viewings, blocking times, team |
-| `/admin/nema-pristupa` | Shown to Google accounts that aren't on the admin list |
+| `/prijava` | Sign in with Google (makes the account on first sign-in) |
+| `/postavke` | Account settings |
+| `/admin` | Admin page (owner, super admins, admins only): listings, messages, viewings, blocking times, team |
+| `/admin/nema-pristupa` | Shown to signed-in accounts that aren't on the team list (`/admin` shows it too) |
 
 The old `Adresa-*.html` links redirect to the new paths.
 
@@ -55,7 +55,7 @@ docker compose up -d --build
 ```
 
 Open https://localhost (accept the local certificate once). The admin panel is at
-https://localhost/admin and needs Google sign-in: see [Admin panel sign-in](#admin-panel-sign-in).
+https://localhost/admin. Signing in needs Google set up first: see [Sign-in with Google](#sign-in-with-google).
 With `SEED_DEMO=true` an empty database is filled with the 21 demo listings from the design.
 
 ### Without Docker (development)
@@ -84,10 +84,17 @@ The test database is wiped on every run, so never point it at real data.
 
 ## How the functional parts work
 
-- **Accounts.** Email and password. Passwords are hashed with scrypt, and must be at least 8
-  characters. Sessions are a signed cookie (HttpOnly, Secure, SameSite=Lax). The signing secret
-  is generated once and kept in the database. Changing a password signs out the other sessions.
-  These are the site's visitor accounts. The admin panel has its own Google sign-in (below).
+- **Accounts.** Everyone signs in with Google; there are no passwords. The first sign-in makes the
+  account. Sessions are a signed cookie (HttpOnly, Secure, SameSite=Lax) that lasts 30 days. The
+  signing secret is generated once and kept in the database. An account is tied to its Google
+  account by Google's account id, so it keeps working if the person's Gmail address changes.
+  If an account with the same email already exists, it is linked to the Google account, but only
+  because Google has verified that email; an account is never tied to two Google accounts.
+  *Decision (Dec 2026):* email and password sign-in was removed, together with its code (password
+  hashing, register and login routes, the Prijava form). It is in git history before migration
+  0004 if a password option is ever wanted again. More sign-in options (other providers) may be
+  added later: each gets its own column on `users` next to `google_sub` and its own route in
+  `routers/auth.py`.
 - **Favorites.** Visitors' favorites are kept in the browser. On sign-in they are merged into
   the account.
 - **Viewings.** 45-minute slots in Sarajevo time. Monday to Friday 9:00–19:00, weekends
@@ -100,23 +107,26 @@ The test database is wiped on every run, so never point it at real data.
 - **Listings and photos.** Admin creates and edits listings on the listing page itself. Photos
   are uploaded there, reordered (the first is the cover) and deleted. They are stored in the
   database, resized to at most 3840 px (4K), and served with long caching.
-- **Protection.** Every API call needs the `X-Requested-With` header (CSRF). Sign-in,
-  register, Google sign-in, the public forms and bookings are rate limited. Online, the app refuses to
+- **Protection.** Every API call needs the `X-Requested-With` header (CSRF). Google
+  sign-in, the public forms and bookings are rate limited. Online, the app refuses to
   start with a weak database password.
 
-## Admin panel sign-in
+## Admin page and roles
 
-The admin panel (`/admin`) is locked: you sign in with **Google**, and only Google accounts on the
-**team list** get in. Anyone else lands on a "Nema pristupa" (no access) page. You stay signed in for
-30 days. This is separate from the site's visitor accounts (Prijava), which use email and password.
+Everyone signs in the same way, with **Google**. A signed-in account whose Gmail is on the
+**team list** (the **Tim** tab) gets a role, sees **Admin stranica** in the account menu (top
+right), and can open `/admin`. Everyone else sees only the normal menu (saved listings, viewings,
+settings, **Odjavi se**), and gets "Nema pristupa" (no access) at `/admin`.
 
 - **The owner**: your Gmail goes in `.env` as `OWNER_EMAIL`. That account is always the owner and
   can't be changed or removed in the app, so you can never lock yourself out. To hand over
   ownership, change `OWNER_EMAIL` on the server and restart: the old owner is taken off the list.
-- **Everyone else**: admin panel → **Tim** → type their Gmail, pick a role → **Dodaj**. No
-  invitation is sent: they just open `/admin` and sign in with that Google account. The role list
-  next to each person changes their role; the bin removes them and signs them out at once. Nobody
-  can change or remove themselves or the owner.
+- **Everyone else**: admin page → **Tim** → pick someone who has already signed in (the address
+  field suggests them) or type any Gmail, pick a role → **Dodaj**. No invitation is sent: the
+  next time they open the site signed in, they have the **Admin stranica** link. The role list
+  next to each person changes their role; the bin removes them and takes their access away at
+  once (they stay signed in to the site as a normal visitor). Nobody can change or remove
+  themselves or the owner.
 
 | | Owner | Super admin | Admin |
 |---|---|---|---|
@@ -125,9 +135,13 @@ The admin panel (`/admin`) is locked: you sign in with **Google**, and only Goog
 | Mark messages done, delete them; cancel viewings; block times | yes | yes | no |
 | Add people, change roles, remove people | yes | yes | no |
 
-Roles are enforced in the backend (`app/core/auth.py`, `admin_only`): every admin address lets any
-team member look (GET) and only super admins and the owner change anything. Hiding the buttons in
-the app is only a convenience.
+Roles are enforced in the backend (`app/core/auth.py`, `admin_only`) on every admin address: not
+signed in is refused (401), signed in but not on the team list is refused (403), any team member
+may look (GET), and only super admins and the owner may change anything. The role is looked up on
+every request, so a change takes effect at once. Hiding the menu link and buttons in the app is only
+a convenience. `tests/test_auth.py` walks every API address and fails if a new one is left open.
+
+## Sign-in with Google
 
 ### Set up Google sign-in (once, about 10 minutes)
 
@@ -138,13 +152,13 @@ the app is only a convenience.
    - Audience: **External**. **Next**.
    - Contact email: your Gmail. **Next**, tick the agreement, **Create**.
 4. Left menu **Audience** → **Publish app** → **Confirm**. (The app only asks Google for name and
-   email, so Google doesn't need to review it. Who gets in is decided by the team list.)
+   email, so Google doesn't need to review it. Who gets into the admin page is decided by the team list.)
 5. Left menu **Clients** → **Create client**:
    - Application type: **Web application**. Name: `Adresa web`.
    - **Authorized redirect URIs** → **Add URI**, one per address you open the site on:
-     - `https://localhost/api/admin/auth/google/callback` (on your computer, Docker)
-     - `http://localhost:5173/api/admin/auth/google/callback` (development without Docker)
-     - `https://adresa.ba/api/admin/auth/google/callback` (online; or your `xxx.up.railway.app` address)
+     - `https://localhost/api/auth/google/callback` (on your computer, Docker)
+     - `http://localhost:5173/api/auth/google/callback` (development without Docker)
+     - `https://adresa.ba/api/auth/google/callback` (online; or your `xxx.up.railway.app` address)
    - **Create**.
 6. Copy the **Client ID** and **Client secret** into `.env` (or the Railway variables), together
    with your Gmail. The secret is a password: never share it or put it on GitHub.
@@ -153,7 +167,7 @@ the app is only a convenience.
    GOOGLE_CLIENT_SECRET=GOCSPX-...
    OWNER_EMAIL=you@gmail.com
    ```
-7. Restart (`docker compose up -d --build`), open **https://localhost/admin** and click
+7. Restart (`docker compose up -d --build`), open **https://localhost/prijava** and click
    **Prijava s Google računom**.
 
 Google only signs in on addresses with a real name (`localhost` or a domain), **never on an IP
@@ -164,8 +178,8 @@ address** like `https://192.168.1.20`.
 | Variable | Meaning |
 |---|---|
 | `DB_PASSWORD` | Postgres password. Online it must be long and random. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in for the admin panel (see below). |
-| `OWNER_EMAIL` | The owner's Gmail: always full access to the admin panel. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in, for everyone (see above). |
+| `OWNER_EMAIL` | The owner's Gmail: always full access to the admin page. |
 | `SEED_DEMO` | `true` fills an empty database with demo listings. Use `false` for a real launch. |
 | `SITE_ADDRESS` | `localhost`, or your domain online (Caddy gets the certificate). |
 | `LAN_IP` | Optional, to open the site from a phone on the same Wi-Fi. |
@@ -210,7 +224,7 @@ and set:
   | Variable | Value |
   |---|---|
   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (use your database service's name if it isn't "Postgres") |
-  | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from Google Cloud Console (see [Admin panel sign-in](#admin-panel-sign-in)) |
+  | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from Google Cloud Console (see [Sign-in with Google](#sign-in-with-google)) |
   | `OWNER_EMAIL` | the owner's Gmail |
   | `SEED_DEMO` | `true` while testing with demo listings, `false` for the real launch |
   | `PORT` | `8000` |
@@ -242,10 +256,8 @@ database's settings.
 
 ## Notes
 
-- Site accounts (saved listings, viewings) use email and password. Google sign-in is only for the
-  admin panel so far.
+- Sign-in is Google only for now (see **Accounts** above for the decision and how to add more).
 - The CSP allows inline styles (`style-src 'unsafe-inline'`), because each page injects its
   original stylesheet. Scripts stay `'self'` only.
-- Changes from the original design: passwords need 8+ characters, the demo login hint was removed
-  from the sign-in page, the listing sidebar price got its missing style, and listing text got
+- Changes from the original design: the sign-in page is Google only, the listing sidebar price got its missing style, and listing text got
   side padding on phones.
