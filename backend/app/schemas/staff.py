@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr
 
 
 class StaffOut(BaseModel):
@@ -20,3 +20,10 @@ class StaffIn(BaseModel):
 
 class StaffRoleIn(BaseModel):
     role: str
+
+
+class AccountOut(BaseModel):
+    """Someone who has signed in to the site (to pick when adding to the team)."""
+    model_config = ConfigDict(from_attributes=True)
+    email: str
+    name: str

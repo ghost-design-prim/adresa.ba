@@ -6,7 +6,7 @@ the steps.
 | Version | Goal | Main work |
 |---|---|---|
 | **0.1 beta** ✅ | Working app | Design rebuilt in React, backend and database, admin panel |
-| 0.2 beta | Sign-in | Google sign-in (OAuth) for the admin panel, with roles ✅ (unreleased); Google sign-in for site accounts |
+| 0.2 beta | Sign-in | Google sign-in (OAuth) for the admin panel, with roles ✅; Google sign-in for everyone, replacing email and password ✅ (unreleased); more sign-in options later |
 | 0.3 beta | Online for testers | Server and domain, HTTPS, daily database backups, `SEED_DEMO=false` |
 | 0.4 beta | Notifications | Email to the agency on new messages and bookings; booking confirmation to the visitor |
 | 0.5 beta | Real content | Real listings and photos, page titles and previews for sharing, sitemap |

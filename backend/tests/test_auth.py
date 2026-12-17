@@ -1,19 +1,22 @@
-"""Site account sign-in, and which addresses are open to whom."""
+"""Google sign-in for everyone (with Google faked), accounts, and which addresses are open to whom."""
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
 from fastapi.routing import APIRoute
 
-from .conftest import login, make_client, needs_db, sign_in_staff
+from .conftest import OWNER_EMAIL, make_client, needs_db, sign_in, sign_in_staff
 
 pytestmark = needs_db
 
-# Addresses anyone may use. Everything else under /api needs a signed-in user or the admin.
+# Addresses anyone may use. Everything else under /api needs a signed-in user or the admin panel.
 PUBLIC = {
     ("GET", "/api/version"),
     ("GET", "/api/listings"), ("GET", "/api/listings/{listing_id}"), ("GET", "/api/photos/{photo_id}"),
     ("GET", "/api/viewings/slots"), ("POST", "/api/viewings"), ("POST", "/api/viewings/mine"),
     ("POST", "/api/viewings/{viewing_id}/cancel"), ("POST", "/api/leads"),
-    ("GET", "/api/auth/me"), ("POST", "/api/auth/login"), ("POST", "/api/auth/register"), ("POST", "/api/auth/logout"),
-    ("GET", "/api/admin/auth/config"), ("GET", "/api/admin/auth/me"), ("POST", "/api/admin/auth/logout"),
-    ("GET", "/api/admin/auth/google/start"), ("GET", "/api/admin/auth/google/callback"),
+    ("GET", "/api/auth/config"), ("GET", "/api/auth/me"), ("POST", "/api/auth/logout"),
+    ("GET", "/api/auth/google/start"), ("GET", "/api/auth/google/callback"),
+    ("GET", "/api/admin/auth/me"),
 }
 SIGNED_IN = {
     ("GET", "/api/favorites"), ("POST", "/api/favorites"), ("DELETE", "/api/favorites"),
@@ -37,11 +40,11 @@ def _url(path):
 
 def test_admin_routes_are_locked(client):
     """Walks every /api address: anything not listed as PUBLIC must refuse visitors (401). Anything not
-    listed as SIGNED_IN is for the admin panel: a site account doesn't open it (401, it needs the Google
-    staff sign-in), and the read-only admin role may only look, never change (403).
+    listed as SIGNED_IN is for the admin panel: a signed-in account that isn't on the staff list is
+    refused (403), and the read-only admin role may only look, never change (403).
     A new route is locked or fails here."""
     with make_client() as anon, make_client() as user, make_client() as viewer:
-        user.post("/api/auth/register", json={"name": "U", "email": "lock@example.com", "password": "lozinka123"})
+        sign_in(user, "lock@example.com")
         sign_in_staff(viewer, "viewer-lock@example.com", "admin")
         for method, path in _routes():
             if (method, path) in PUBLIC:
@@ -51,7 +54,7 @@ def test_admin_routes_are_locked(client):
             if (method, path) in SIGNED_IN:
                 continue
             r = user.request(method, _url(path), json={})
-            assert r.status_code == 401, (method, path, r.status_code)
+            assert r.status_code == 403, (method, path, r.status_code)
             r = viewer.request(method, _url(path), json={})
             if method in ("GET", "HEAD"):
                 assert r.status_code in (200, 404), (method, path, r.status_code)
@@ -68,33 +71,10 @@ def test_changes_need_the_app_header(client):
             assert r.status_code == 403, (method, path, r.status_code)
 
 
-def test_register_login_logout(client):
+def test_password_sign_in_is_gone(client):
     with make_client() as c:
-        assert c.get("/api/auth/me").json() is None
-        r = c.post("/api/auth/register", json={"name": "Amra", "email": "Amra@Example.com", "password": "lozinka123"})
-        assert r.status_code == 201
-        assert r.json()["email"] == "amra@example.com" and "role" not in r.json()
-        assert c.get("/api/auth/me").json()["name"] == "Amra"
-        assert c.post("/api/auth/logout").status_code == 204
-        assert c.get("/api/auth/me").json() is None
-        assert login(c, "amra@example.com", "lozinka123")["name"] == "Amra"
-
-
-def test_register_rules(client):
-    with make_client() as c:
-        assert c.post("/api/auth/register", json={"name": "X", "email": "short@example.com", "password": "123"}).status_code == 422
-        assert c.post("/api/auth/register", json={"name": "X", "email": "not-an-email", "password": "lozinka123"}).status_code == 422
-        c.post("/api/auth/register", json={"name": "X", "email": "dup@example.com", "password": "lozinka123"})
-        assert c.post("/api/auth/register", json={"name": "Y", "email": "dup@example.com", "password": "lozinka123"}).status_code == 409
-
-
-def test_wrong_password(client):
-    with make_client() as c:
-        c.post("/api/auth/register", json={"name": "W", "email": "wrong@example.com", "password": "lozinka123"})
-        r = c.post("/api/auth/login", json={"email": "wrong@example.com", "password": "nope"})
-        assert r.status_code == 401 and r.json()["detail"] == "Pogrešan email ili lozinka."
-        r = c.post("/api/auth/login", json={"email": "nobody@example.com", "password": "nope"})
-        assert r.status_code == 401 and r.json()["detail"] == "Pogrešan email ili lozinka."
+        assert c.post("/api/auth/login", json={"email": "a@example.com", "password": "x"}).status_code in (404, 405)
+        assert c.post("/api/auth/register", json={"name": "A", "email": "a@example.com", "password": "x"}).status_code in (404, 405)
 
 
 def test_forged_cookie_is_ignored(client):
@@ -104,7 +84,128 @@ def test_forged_cookie_is_ignored(client):
         assert c.get("/api/leads").status_code == 401
 
 
-def test_too_many_sign_ins(client):
+def test_me_shows_the_admin_role(client):
     with make_client() as c:
-        codes = [c.post("/api/auth/login", json={"email": "x@example.com", "password": "y"}).status_code for _ in range(21)]
-        assert codes[-1] == 429
+        sign_in(c, "plain@example.com")
+        assert c.get("/api/auth/me").json()["role"] is None
+        sign_in(c, OWNER_EMAIL)
+        assert c.get("/api/auth/me").json()["role"] == "owner"
+
+
+# ---- the Google round trip, with Google itself faked ----
+
+@pytest.fixture
+def fake_google(monkeypatch):
+    from app.core import google
+
+    who = {"sub": "g-1", "email": "amra@gmail.com", "name": "Amra Google"}
+    monkeypatch.setattr(google, "enabled", lambda: True)
+    monkeypatch.setattr(google, "exchange_code", lambda code, verifier, uri: "id-token")
+    monkeypatch.setattr(google, "verify_id_token", lambda token, nonce: dict(who))
+    return who
+
+
+def _round_trip(c, state=None, next=None):
+    r = c.get("/api/auth/google/start", params={"next": next} if next else {}, follow_redirects=False)
+    assert r.status_code == 303
+    q = parse_qs(urlsplit(r.headers["location"]).query)
+    assert q["code_challenge_method"] == ["S256"]
+    assert q["redirect_uri"] == ["https://testserver/api/auth/google/callback"]
+    return c.get("/api/auth/google/callback", params={"code": "c", "state": state or q["state"][0]},
+                 follow_redirects=False)
+
+
+def test_google_sign_in_makes_an_account(client, fake_google):
+    with make_client() as c:
+        r = _round_trip(c)
+        assert r.headers["location"] == "/"
+        me = c.get("/api/auth/me").json()
+        assert me["email"] == "amra@gmail.com" and me["name"] == "Amra Google" and me["role"] is None
+        assert c.get("/api/favorites").status_code == 200
+        assert c.get("/api/leads").status_code == 403  # signed in, but not on the staff list
+        assert c.get("/api/admin/auth/me").json() is None
+        assert c.post("/api/auth/logout").status_code == 204
+        assert c.get("/api/auth/me").json() is None
+    with make_client() as c:  # the same Google account again: the same account, not a new one
+        _round_trip(c)
+        assert c.get("/api/auth/me").json()["id"] == me["id"]
+
+
+def test_google_sign_in_goes_back_where_it_started(client, fake_google):
+    with make_client() as c:
+        assert _round_trip(c, next="/oglas/3").headers["location"] == "/oglas/3"
+    for evil in ("//evil.example.com", "https://evil.example.com", "/\\evil.example.com"):
+        with make_client() as c:
+            assert _round_trip(c, next=evil).headers["location"] == "/"
+
+
+def test_staff_signs_in_like_everyone(client, fake_google):
+    fake_google.update(sub="g-owner", email=OWNER_EMAIL, name="The Owner")
+    with make_client() as c:
+        assert _round_trip(c, next="/admin").headers["location"] == "/admin"
+        me = c.get("/api/admin/auth/me").json()
+        assert me["role"] == "owner" and me["name"] == "The Owner" and me["last_login_at"]
+        assert c.get("/api/leads").status_code == 200
+
+
+def test_existing_account_with_the_same_email_is_linked(client, fake_google):
+    """An account that already has this (Google-verified) email is tied to the Google account."""
+    with make_client() as c:
+        old = sign_in(c, "linked@example.com").get("/api/auth/me").json()
+    fake_google.update(sub="g-linked", email="Linked@Example.com")
+    with make_client() as c:
+        _round_trip(c)
+        assert c.get("/api/auth/me").json()["id"] == old["id"]
+
+
+def test_email_tied_to_another_google_account_is_refused(client, fake_google):
+    fake_google.update(sub="g-first", email="taken@example.com")
+    with make_client() as c:
+        _round_trip(c)
+    fake_google.update(sub="g-second")
+    with make_client() as c:
+        assert _round_trip(c).headers["location"] == "/prijava?error=email_taken"
+        assert c.get("/api/auth/me").json() is None
+
+
+def test_google_email_change_is_followed(client, fake_google):
+    fake_google.update(sub="g-mover", email="old-address@example.com")
+    with make_client() as c:
+        _round_trip(c)
+        first = c.get("/api/auth/me").json()
+    fake_google.update(email="new-address@example.com")
+    with make_client() as c:
+        _round_trip(c)
+        me = c.get("/api/auth/me").json()
+        assert me["id"] == first["id"] and me["email"] == "new-address@example.com"
+
+
+def test_google_sign_in_with_wrong_state(client, fake_google):
+    with make_client() as c:
+        r = _round_trip(c, state="forged")
+        assert r.headers["location"] == "/prijava?error=expired"
+        assert c.get("/api/auth/me").json() is None
+
+
+def test_google_refusal_is_shown(client, monkeypatch, fake_google):
+    from app.core import google
+
+    def refuse(token, nonce):
+        raise google.GoogleError("Google has not verified this email address")
+
+    monkeypatch.setattr(google, "verify_id_token", refuse)
+    with make_client() as c:
+        assert _round_trip(c).headers["location"] == "/prijava?error=google"
+
+
+def test_google_off_without_keys(client):
+    with make_client() as c:
+        assert c.get("/api/auth/config").json()["google"] is False
+        r = c.get("/api/auth/google/start", follow_redirects=False)
+        assert r.headers["location"] == "/prijava?error=google_off"
+
+
+def test_too_many_sign_ins(client, fake_google):
+    with make_client() as c:
+        codes = [c.get("/api/auth/google/start", follow_redirects=False).headers["location"] for _ in range(31)]
+        assert codes[-1] == "/prijava?error=too_many"

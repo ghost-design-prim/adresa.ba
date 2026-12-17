@@ -1,11 +1,11 @@
-"""Sign-in with signed session cookies (same design as fiki-rentals).
+"""Sign-in with a signed session cookie (same design as fiki-rentals).
 
-Two separate sign-ins share this:
-  * site accounts (users) sign in with email + password, cookie `adresa_session`;
-  * the admin panel (staff) signs in with Google, cookie `adresa_admin`. See routers/admin_auth.py.
+Everyone signs in with Google (routers/auth.py) and gets one session cookie, `adresa_session`.
+The admin panel is the same sign-in: a signed-in user whose email is on the staff list (with a
+role) may open it. See optional_staff and admin_only below.
 
-Each cookie holds a JWT signed with a secret the app makes on first start and keeps in the database.
-They are HttpOnly, Secure and SameSite=Lax. Every change (POST/PUT/PATCH/DELETE) also needs the
+The cookie holds a JWT signed with a secret the app makes on first start and keeps in the database.
+It is HttpOnly, Secure and SameSite=Lax. Every change (POST/PUT/PATCH/DELETE) also needs the
 X-Requested-With header that only our own frontend sends (extra CSRF protection).
 """
 import secrets
@@ -22,7 +22,6 @@ from .config import COOKIE_SECURE, OWNER_EMAIL, SESSION_DAYS, SESSION_SECRET
 from .database import get_db
 
 SESSION_COOKIE = "adresa_session"
-STAFF_COOKIE = "adresa_admin"
 CSRF_HEADER = "X-Requested-With"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -66,24 +65,13 @@ def delete_cookie(response: Response, name: str, path: str = "/") -> None:
 def start_session(response: Response, db: Session, user: User) -> None:
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
-    # "gen" lets a password change sign out every other device.
+    # "gen" lets the app sign out every device of one account at once (by raising session_gen).
     token = sign({"typ": "session", "sub": str(user.id), "gen": user.session_gen}, minutes=SESSION_DAYS * 24 * 60)
     set_cookie(response, SESSION_COOKIE, token, max_age=SESSION_DAYS * 24 * 3600)
 
 
 def end_session(response: Response) -> None:
     delete_cookie(response, SESSION_COOKIE)
-
-
-def start_staff_session(response: Response, db: Session, staff: Staff) -> None:
-    staff.last_login_at = datetime.now(timezone.utc)
-    db.commit()
-    token = sign({"typ": "staff", "sub": str(staff.id)}, minutes=SESSION_DAYS * 24 * 60)
-    set_cookie(response, STAFF_COOKIE, token, max_age=SESSION_DAYS * 24 * 3600)
-
-
-def end_staff_session(response: Response) -> None:
-    delete_cookie(response, STAFF_COOKIE)
 
 
 def ensure_owner(db: Session) -> None:
@@ -122,13 +110,17 @@ def current_user(user: User | None = Depends(optional_user)) -> User:
     return user
 
 
-def optional_staff(request: Request, db: Session = Depends(get_db)) -> Staff | None:
-    data = unsign(request.cookies.get(STAFF_COOKIE, ""), "staff")
-    if not data or not str(data.get("sub", "")).isdigit():
+def staff_for(db: Session, user: User | None) -> Staff | None:
+    """The staff entry (role) of a signed-in user, found by their email, or None."""
+    if user is None:
         return None
-    staff = db.get(Staff, int(data["sub"]))
-    # Removing someone from the list deletes the row, which signs them out at once.
+    staff = db.scalar(select(Staff).where(Staff.email == user.email))
+    # Removing someone from the list deletes the row, which takes their access away at once.
     return staff if staff is not None and staff.role in RANK else None
+
+
+def optional_staff(user: User | None = Depends(optional_user), db: Session = Depends(get_db)) -> Staff | None:
+    return staff_for(db, user)
 
 
 def can_change(staff: Staff) -> bool:
@@ -136,12 +128,15 @@ def can_change(staff: Staff) -> bool:
     return RANK.get(staff.role, 0) >= RANK[SUPER_ADMIN]
 
 
-def admin_only(request: Request, staff: Staff | None = Depends(optional_staff)) -> Staff:
-    """For every admin address: any staff member may look (GET), only super admins and the owner may
-    change anything (POST/PUT/PATCH/DELETE)."""
+def admin_only(request: Request, user: User | None = Depends(optional_user), db: Session = Depends(get_db)) -> Staff:
+    """For every admin address: the visitor must be signed in (401), be on the staff list (403), and
+    any staff member may look (GET), only super admins and the owner may change anything
+    (POST/PUT/PATCH/DELETE)."""
+    if user is None:
+        raise HTTPException(401, "Prijavi se Google računom za pristup admin panelu.")
+    staff = staff_for(db, user)
     if staff is None:
-        # the header tells the frontend it's the admin sign-in that is missing, not the site account
-        raise HTTPException(401, "Prijavi se Google računom za pristup admin panelu.", headers={"X-Sign-In": "admin"})
+        raise HTTPException(403, "Ovaj račun nema pristup admin panelu.")
     if request.method not in SAFE_METHODS and not can_change(staff):
         raise HTTPException(403, "Tvoja uloga (admin) može samo pregledati, ne i mijenjati.")
     return staff

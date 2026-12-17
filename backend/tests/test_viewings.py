@@ -1,4 +1,4 @@
-from .conftest import make_client, needs_db
+from .conftest import make_client, needs_db, sign_in
 
 pytestmark = needs_db
 
@@ -49,7 +49,7 @@ def test_limits_per_person(client):
 def test_signed_in_bookings_belong_to_the_account(client):
     free = _free(client)
     with make_client() as c:
-        c.post("/api/auth/register", json={"name": "V", "email": "viewer@example.com", "password": "lozinka123"})
+        sign_in(c, "viewer@example.com", "V")
         v = _book(c, free[0], phone="064 123 456").json()
         assert [m["id"] for m in c.post("/api/viewings/mine", json={"tokens": []}).json()] == [v["id"]]
         assert c.post(f"/api/viewings/{v['id']}/cancel", json={}).status_code == 204

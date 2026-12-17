@@ -7,6 +7,10 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 ## [Unreleased]
 
 ### Added
+- Everyone signs in with Google. The first sign-in makes the account; an existing account with the
+  same Google-verified email is linked to it. The account menu (top right) has **Odjavi se** for
+  everyone and **Admin stranica** for the owner, super admins and admins. The **Tim** tab suggests
+  people who have already signed in.
 - The admin panel signs in with Google (same flow as fiki-rentals-app). `OWNER_EMAIL` in `.env` is
   the owner: always full access, can't be changed or removed in the app. The owner and super admins
   add people by Gmail address in the new **Tim** tab and give them a role: **Super admin** (can do
@@ -18,13 +22,18 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
   its safety checks on Railway.
 
 ### Changed
+- Email and password sign-in and registration are removed (with their code; see README, Accounts).
+  The admin page no longer has its own sign-in or cookie: it uses the site sign-in, and the team
+  list decides who gets in. Signed-in accounts that aren't on the list get 403 on every admin address.
+- The Google redirect address is now `/api/auth/google/callback` (was `/api/admin/auth/google/callback`):
+  add it in Google Cloud Console.
 - The backend listens on IPv6 as well as IPv4, so the frontend can reach it over Railway's private
   network, which can be IPv6 only.
 - The site's pages (`index.html`) are now sent with `Cache-Control: no-cache`, so browsers check for
   a new version on every visit and a new deploy shows up right away. Build files under `/assets`
   keep their one-year cache, since their names change with every build.
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD` are gone: the old admin site account is removed when the
-  database is upgraded. Site accounts (saved listings, viewings) still use email and password.
+  database is upgraded.
 - Speed limits are counted in the database, so they hold across backend replicas.
 - Start-up (migrations, owner, signing secret, demo listings) runs one replica at a time.
 - The backend sends the security headers too, not only Caddy.

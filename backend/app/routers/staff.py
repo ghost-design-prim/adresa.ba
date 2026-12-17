@@ -1,6 +1,9 @@
 """Who may open the admin panel. Everyone on the list can see it; super admins and the owner can
 add people, change their role or remove them (see admin_only). The owner can't be changed or
-removed here, and nobody can change their own entry."""
+removed here, and nobody can change their own entry.
+
+People sign in with Google like every visitor; an email on this list gives that account its role.
+/accounts lists the people who have already signed in, to pick from."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,7 +11,8 @@ from sqlalchemy.orm import Session
 from ..core.auth import admin_only
 from ..core.database import get_db
 from ..models.staff import ASSIGNABLE, OWNER, RANK, Staff
-from ..schemas.staff import StaffIn, StaffOut, StaffRoleIn
+from ..models.user import User
+from ..schemas.staff import AccountOut, StaffIn, StaffOut, StaffRoleIn
 from .admin_auth import staff_out
 
 router = APIRouter(prefix="/api/admin/staff", tags=["admin staff"])
@@ -35,6 +39,14 @@ def _target(db: Session, staff_id: int, me: Staff) -> Staff:
 def list_staff(db: Session = Depends(get_db), me: Staff = Depends(admin_only)):
     people = db.scalars(select(Staff).order_by(Staff.created_at, Staff.id)).all()
     return [staff_out(s) for s in sorted(people, key=lambda s: -RANK.get(s.role, 0))]
+
+
+@router.get("/accounts", response_model=list[AccountOut])
+def list_accounts(db: Session = Depends(get_db), me: Staff = Depends(admin_only)):
+    """People who have signed in to the site and aren't on the list yet, newest first."""
+    on_list = select(Staff.email)
+    return db.scalars(select(User).where(User.email.not_in(on_list))
+                      .order_by(User.last_login_at.desc().nulls_last(), User.id.desc()).limit(500)).all()
 
 
 @router.post("", response_model=StaffOut, status_code=201)
