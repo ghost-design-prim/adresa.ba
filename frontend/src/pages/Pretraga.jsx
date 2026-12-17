@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import css from "../styles/pages/pretraga.css?inline";
 import Footer from "../components/Footer.jsx";
 import Header from "../components/Header.jsx";
@@ -53,6 +53,15 @@ export default function Pretraga() {
 
   const search = () => setQuery(fields());
   const changeDeal = (d) => { setDeal(d); setQuery(fields(d)); };
+
+  // Kupi / Najam in the top bar link to this same page: follow the address when they're clicked here
+  const { key: navKey } = useLocation();
+  const urlDeal = params.get("deal") === "najam" ? "najam" : "prodaja";
+  const firstNav = useRef(navKey);
+  useEffect(() => {
+    if (navKey === firstNav.current) return;
+    if (urlDeal !== deal) changeDeal(urlDeal);
+  }, [navKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const resetAll = () => {
     setLoc("any"); setPriceP("any"); setPriceR("any"); setType("any"); setSort("default");
     setQuery({ deal, loc: "any", price: "any", type: "any" });

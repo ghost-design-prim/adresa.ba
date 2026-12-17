@@ -32,7 +32,9 @@ function LegacyOglas() {
 
 /** After each page change: fade back in, then go to the top (or to the #section in the link). */
 function PageChange() {
-  const { pathname, search, hash } = useLocation();
+  const { pathname, search, hash, key } = useLocation();
+  // keyed on every navigation, even to the address already open (a second click on the same link):
+  // otherwise the fade-out that TLink starts is never undone and the page stays blank
   useLayoutEffect(() => {
     document.body.classList.remove("page-exit");
     if (hash) {
@@ -40,7 +42,7 @@ function PageChange() {
       if (el) { el.scrollIntoView(); return; }
     }
     window.scrollTo(0, 0);
-  }, [pathname, search, hash]);
+  }, [pathname, search, hash, key]);
   useEffect(() => {
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   }, []);

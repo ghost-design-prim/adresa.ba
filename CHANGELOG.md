@@ -54,6 +54,9 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 - The backend sends the security headers too, not only Caddy.
 
 ### Fixed
+- On the search page, **Najam** or **Kupi** in the top bar changed the address but not the results,
+  and a second click left a blank screen (the page faded out and never came back). Both links now
+  switch the search, and clicking a link to the page that is already open no longer blanks it.
 - On the homepage, the dark intro curtain came back for a moment after lifting and then faded out
   (a dark flash before the page). It now stays gone once it has lifted.
 - The admin page's loader played, vanished for a moment (a dark flash in the dark theme) and played
