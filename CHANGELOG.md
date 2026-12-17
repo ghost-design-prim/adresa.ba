@@ -12,6 +12,11 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
   anything loads, crossfading into it without a jump; dropdowns and the account menu grow out of the
   button that opened them; the admin listing search widens when you click into it. All of it respects
   "reduce motion".
+- The account button (top right) shows your Google profile photo once you sign in again, and the
+  usual icon when there is none or it doesn't load. The photo's address is saved at sign-in
+  (migration 0006), and images from Google's photo host are allowed by the site's security policy.
+- The loading animation is about 30% quicker: the corner loader (shown at least 300 ms, was 420)
+  and the homepage intro (curtain lifts after about 1.8 s, was 2.6 s).
 - Link previews: Open Graph and Twitter tags, a 1200×630 preview image (`og-image.png`), per-page
   titles and descriptions (a listing's address and price on its page). Set `SITE_URL` at build time
   if the site isn't on adresa.ba.

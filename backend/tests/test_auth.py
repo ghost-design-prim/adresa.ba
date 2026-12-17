@@ -227,3 +227,23 @@ def test_account_phone(client):
         assert c.get("/api/auth/me").json()["phone"] == "+387 61 222 333"
         assert c.put("/api/auth/phone", json={"phone": "12"}).status_code == 400
         assert c.put("/api/auth/phone", json={"phone": ""}).json()["phone"] is None
+
+
+def test_google_picture_is_kept_only_from_google():
+    from app.routers.auth import google_picture
+
+    assert google_picture("https://lh3.googleusercontent.com/a/abc=s96-c") == "https://lh3.googleusercontent.com/a/abc=s96-c"
+    for bad in [None, "", 42, "http://lh3.googleusercontent.com/a/x", "https://evil.example/a.png",
+                "https://googleusercontent.com.evil.example/a", "javascript:alert(1)", "https://lh3.googleusercontent.com/" + "a" * 1000]:
+        assert google_picture(bad) is None
+
+
+def test_google_sign_in_keeps_the_profile_photo(client, fake_google):
+    fake_google["picture"] = "https://lh3.googleusercontent.com/a/amra=s96-c"
+    with make_client() as c:
+        _round_trip(c)
+        assert c.get("/api/auth/me").json()["picture"] == fake_google["picture"]
+    del fake_google["picture"]  # the photo was removed on Google: the next sign-in forgets it
+    with make_client() as c:
+        _round_trip(c)
+        assert c.get("/api/auth/me").json()["picture"] is None

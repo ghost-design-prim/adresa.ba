@@ -21,18 +21,28 @@ export default function ProfileMenu() {
     return () => { document.removeEventListener("click", onDoc); window.removeEventListener("keydown", onKey); };
   }, [open]);
 
+  // the Google photo when there is one; the outline icon otherwise, or if the photo doesn't load
+  const [broken, setBroken] = useState(null);
+  const photo = user?.picture && user.picture !== broken ? user.picture : null;
+
   const onBtn = () => (user ? setOpen(!open) : go("/prijava"));
 
   return (
     <div className={"ppro" + (open ? " open" : "")} id="pPro" ref={wrap}>
-      <button ref={btn} className={"ppro-btn" + (user ? " logged" : "")} id="pProBtn" aria-label={user ? "Profil" : "Prijava"}
+      <button ref={btn} className={"ppro-btn" + (user ? " logged" : "") + (photo ? " has-photo" : "")} id="pProBtn" aria-label={user ? "Profil" : "Prijava"}
         aria-haspopup="menu" aria-expanded={open} onClick={onBtn}>
+        {photo ? (
+          // the Google profile photo; no-referrer, as Google's photo host can refuse requests that send one
+          <img className="ppro-photo" src={photo} alt="" referrerPolicy="no-referrer" draggable="false"
+            onError={() => setBroken(photo)} />
+        ) : (
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4,8.2 L4,4 L8.2,4" /><path d="M15.8,4 L20,4 L20,8.2" />
           <path d="M4,15.8 L4,20 L8.2,20" /><path d="M20,15.8 L20,20 L15.8,20" />
           <circle cx="12" cy="10.2" r="2.5" />
           <path d="M7.8,17.4 C8.6,15 10.1,13.8 12,13.8 C13.9,13.8 15.4,15 16.2,17.4" />
         </svg>
+        )}
       </button>
       {user && (
         <div ref={menu} className="ppro-menu" id="pProMenu" role="menu" aria-label="Profil meni">

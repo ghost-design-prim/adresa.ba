@@ -26,7 +26,7 @@ function Intro({ onHandoff }) {
     revealSound();
     setPhase("lifting");
     onHandoff();
-    setTimeout(() => setPhase("done"), 870);
+    setTimeout(() => setPhase("done"), 610);
   }, [onHandoff]);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ function Intro({ onHandoff }) {
       if (started) return;
       started = true;
       setPhase((p) => (p === "idle" ? "play" : p));
-      timers.push(setTimeout(reveal, 2550));
+      timers.push(setTimeout(reveal, 1785));
     };
     document.fonts?.ready.then(() => timers.push(setTimeout(start, 60)));
     timers.push(setTimeout(start, 900));

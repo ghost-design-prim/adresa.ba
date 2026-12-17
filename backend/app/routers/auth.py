@@ -14,6 +14,7 @@ Whether the account may open the admin panel is decided by the staff list (core/
 import ipaddress
 import secrets
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -69,7 +70,7 @@ def me(user: User | None = Depends(optional_user), db: Session = Depends(get_db)
 
 def _out(db: Session, user: User) -> UserOut:
     staff = staff_for(db, user)
-    return UserOut(id=user.id, email=user.email, name=user.name, phone=user.phone,
+    return UserOut(id=user.id, email=user.email, name=user.name, phone=user.phone, picture=user.picture,
                    role=staff.role if staff else None)
 
 
@@ -136,8 +137,24 @@ def find_or_create_account(db: Session, claims: dict) -> User | None:
         user.email = email  # the Google account's address changed: follow it
     if name:
         user.name = name
+    user.picture = google_picture(claims.get("picture"))
     db.flush()
     return user
+
+
+def google_picture(url) -> str | None:
+    """The profile photo address from Google's claims, if it is one: an https address on Google's own
+    photo host (the site's Content-Security-Policy allows images only from there). Anything else: None."""
+    if not isinstance(url, str) or len(url) > 1000:
+        return None
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not (host == "googleusercontent.com" or host.endswith(".googleusercontent.com")):
+        return None
+    return url
 
 
 @router.get("/google/callback", name="google_callback")
