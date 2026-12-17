@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import css from "../styles/pages/oglas.css?inline";
+import { LinkPhone, LockedEmail, SignInToSend } from "../components/FormAccount.jsx";
 import Footer from "../components/Footer.jsx";
 import Header from "../components/Header.jsx";
 import Mark from "../components/Mark.jsx";
@@ -178,7 +179,7 @@ function Gallery({ listing, isFav, onFav, favPop, onOpen, trackRef }) {
 /* ---------------- booking ---------------- */
 
 function BookModal({ listing, slots, mine, onClose, onBooked }) {
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
   const upcoming = mine.filter((v) => isUpcoming(v.starts_at));
   const limit = (() => {
     const per = upcoming.find((v) => v.listing_id === listing.id);
@@ -195,6 +196,7 @@ function BookModal({ listing, slots, mine, onClose, onBooked }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [okText, setOkText] = useState("");
+  const [sentPhone, setSentPhone] = useState("");
   const nameRef = useRef(null);
 
   useEffect(() => {
@@ -210,11 +212,13 @@ function BookModal({ listing, slots, mine, onClose, onBooked }) {
   const submit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const phone = f.get("phone").trim();
     setBusy(true); setErr("");
     try {
       const v = await api.post("/api/viewings", {
-        listing_id: listing.id, starts_at: slot, name: f.get("name").trim(), phone: f.get("phone").trim(),
+        listing_id: listing.id, starts_at: slot, name: f.get("name").trim(), phone,
       });
+      setSentPhone(phone);
       rememberViewing(v.id, v.token);
       setOkText(`✓ Razgled zakazan — ${dayLabel(v.starts_at)} u ${fmtTime(v.starts_at)}.`);
       setStage("ok");
@@ -243,7 +247,9 @@ function BookModal({ listing, slots, mine, onClose, onBooked }) {
         <h3>Zakaži razgled</h3>
         <p className="msg-sub" id="bookSub">RAZGLED ZA: {listing.addr || "oglas"}</p>
 
-        {stage === "limit" && limitInfo && (
+        {ready && !user && <SignInToSend next={`/oglas/${listing.id}`} />}
+
+        {user && stage === "limit" && limitInfo && (
           <div className="bk-limit" id="bkLimit">
             <p className="bk-limit-t" id="bkLimitT">{limitInfo.t}</p>
             <ul className="bk-limit-list" id="bkLimitList">
@@ -258,7 +264,7 @@ function BookModal({ listing, slots, mine, onClose, onBooked }) {
           </div>
         )}
 
-        {stage === "pick" && (
+        {user && stage === "pick" && (
           <div id="bookPick">
             {err && <p className="msg-err" id="bkErr">{err}</p>}
             <div className="bk-days" id="bkDays">
@@ -285,16 +291,17 @@ function BookModal({ listing, slots, mine, onClose, onBooked }) {
           </div>
         )}
 
-        {stage === "fields" && slot && (
+        {user && stage === "fields" && slot && (
           <form id="bkFields" onSubmit={submit}>
             <p className="bk-chosen" id="bkChosen">{dayLabel(slot).toUpperCase()} · {fmtTime(slot)}</p>
             <div className="m-field">
               <label htmlFor="bName">Ime i prezime</label>
-              <input ref={nameRef} id="bName" name="name" type="text" required autoComplete="name" defaultValue={user?.name || ""} />
+              <input ref={nameRef} id="bName" name="name" type="text" required autoComplete="name" defaultValue={user.name || ""} />
             </div>
+            <LockedEmail id="bMail" className="m-field" />
             <div className="m-field">
               <label htmlFor="bPhone">Telefon</label>
-              <input id="bPhone" name="phone" type="tel" required autoComplete="tel" placeholder="+387 6x xxx xxx" />
+              <input id="bPhone" name="phone" type="tel" required autoComplete="tel" placeholder="+387 6x xxx xxx" defaultValue={user.phone || ""} />
             </div>
             <button className="btn-primary" type="submit" disabled={busy}>Potvrdi razgled →</button>
             <button className="bk-back" id="bkBack" type="button" onClick={() => { setSlot(null); setStage("pick"); }}>← Promijeni termin</button>
@@ -302,10 +309,11 @@ function BookModal({ listing, slots, mine, onClose, onBooked }) {
           </form>
         )}
 
-        {stage === "ok" && (
+        {user && stage === "ok" && (
           <div className="msg-ok" id="bkOk">
             <p id="bkOkText">{okText}</p>
             <p className="bk-ok-sub">Ako se planovi promijene, možeš otkazati ovdje na oglasu ili u Moji razgledi.</p>
+            <LinkPhone phone={sentPhone} />
             <button className="btn-primary msg-ok-btn" id="bkOkBtn" type="button" onClick={onClose}>U redu</button>
             <TLink className="bk-ok-link" to="/razgledi">Moji razgledi →</TLink>
           </div>
@@ -318,7 +326,9 @@ function BookModal({ listing, slots, mine, onClose, onBooked }) {
 /* ---------------- message ---------------- */
 
 function MessageModal({ listing, onClose }) {
+  const { user, ready } = useAuth();
   const [sent, setSent] = useState(false);
+  const [sentPhone, setSentPhone] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const nameRef = useRef(null);
@@ -332,12 +342,14 @@ function MessageModal({ listing, onClose }) {
   const submit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const phone = f.get("phone").trim();
     setBusy(true); setErr("");
     try {
       await api.post("/api/leads", {
         source: "Oglas", listing_id: listing.id, name: f.get("name").trim(),
-        contact: f.get("phone").trim(), info: f.get("text").trim(),
+        phone, info: f.get("text").trim(),  // the email is the account's (server side)
       });
+      setSentPhone(phone);
       setSent(true);
       favTick(true);
     } catch (ex) {
@@ -354,15 +366,17 @@ function MessageModal({ listing, onClose }) {
         <button className="msg-x" id="msgClose" type="button" aria-label="Zatvori" onClick={onClose}>✕</button>
         <h3>Pošalji poruku</h3>
         <p className="msg-sub" id="msgSub">UPIT ZA: {listing.addr || "oglas"}</p>
-        {!sent ? (
+        {ready && !user && <SignInToSend next={`/oglas/${listing.id}`} />}
+        {user && (!sent ? (
           <form id="msgForm" onSubmit={submit}>
             <div className="m-field">
               <label htmlFor="mName">Ime i prezime</label>
-              <input ref={nameRef} id="mName" name="name" type="text" required autoComplete="name" />
+              <input ref={nameRef} id="mName" name="name" type="text" required autoComplete="name" defaultValue={user.name || ""} />
             </div>
+            <LockedEmail id="mMail" className="m-field" />
             <div className="m-field">
               <label htmlFor="mPhone">Telefon</label>
-              <input id="mPhone" name="phone" type="tel" required autoComplete="tel" placeholder="+387 6x xxx xxx" />
+              <input id="mPhone" name="phone" type="tel" required autoComplete="tel" placeholder="+387 6x xxx xxx" defaultValue={user.phone || ""} />
             </div>
             <div className="m-field">
               <label htmlFor="mText">Poruka</label>
@@ -374,9 +388,10 @@ function MessageModal({ listing, onClose }) {
         ) : (
           <div className="msg-ok" id="msgOk">
             <p>✓ Poslano — javljamo se u roku od 2h.</p>
+            <LinkPhone phone={sentPhone} />
             <button className="btn-primary msg-ok-btn" id="msgOkBtn" type="button" onClick={onClose}>U redu</button>
           </div>
-        )}
+        ))}
       </div>
     </div>
   );

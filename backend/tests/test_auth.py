@@ -2,7 +2,6 @@
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from fastapi.routing import APIRoute
 
 from .conftest import OWNER_EMAIL, make_client, needs_db, sign_in, sign_in_staff
 
@@ -12,8 +11,8 @@ pytestmark = needs_db
 PUBLIC = {
     ("GET", "/api/version"),
     ("GET", "/api/listings"), ("GET", "/api/listings/{listing_id}"), ("GET", "/api/photos/{photo_id}"),
-    ("GET", "/api/viewings/slots"), ("POST", "/api/viewings"), ("POST", "/api/viewings/mine"),
-    ("POST", "/api/viewings/{viewing_id}/cancel"), ("POST", "/api/leads"),
+    ("GET", "/api/viewings/slots"), ("POST", "/api/viewings/mine"),
+    ("POST", "/api/viewings/{viewing_id}/cancel"),
     ("GET", "/api/auth/config"), ("GET", "/api/auth/me"), ("POST", "/api/auth/logout"),
     ("GET", "/api/auth/google/start"), ("GET", "/api/auth/google/callback"),
     ("GET", "/api/admin/auth/me"),
@@ -21,16 +20,21 @@ PUBLIC = {
 SIGNED_IN = {
     ("GET", "/api/favorites"), ("POST", "/api/favorites"), ("DELETE", "/api/favorites"),
     ("DELETE", "/api/favorites/{listing_id}"),
+    ("POST", "/api/leads"), ("POST", "/api/viewings"), ("PUT", "/api/auth/phone"),  # the forms need an account
 }
 
 
 def _routes():
+    """Every /api address, read from the OpenAPI schema: newer FastAPI versions keep included routers
+    as wrappers in app.routes, so walking app.routes alone finds almost nothing."""
     from app.main import app
 
-    for r in app.routes:
-        if isinstance(r, APIRoute) and r.path.startswith("/api"):
-            for m in r.methods:
-                yield m, r.path
+    paths = app.openapi()["paths"]
+    assert len(paths) > 20  # the walk must really see the routers
+    for path, ops in paths.items():
+        if path.startswith("/api"):
+            for m in ops:
+                yield m.upper(), path
 
 
 def _url(path):
@@ -209,3 +213,17 @@ def test_too_many_sign_ins(client, fake_google):
     with make_client() as c:
         codes = [c.get("/api/auth/google/start", follow_redirects=False).headers["location"] for _ in range(31)]
         assert codes[-1] == "/prijava?error=too_many"
+
+
+def test_account_phone(client):
+    from .conftest import make_client, sign_in
+
+    with make_client() as c:
+        assert c.put("/api/auth/phone", json={"phone": "061 222 333"}).status_code == 401
+        sign_in(c, "phone@example.com", "Tel")
+        assert c.get("/api/auth/me").json()["phone"] is None
+        r = c.put("/api/auth/phone", json={"phone": " +387 61 222 333 "})
+        assert r.status_code == 200 and r.json()["phone"] == "+387 61 222 333"
+        assert c.get("/api/auth/me").json()["phone"] == "+387 61 222 333"
+        assert c.put("/api/auth/phone", json={"phone": "12"}).status_code == 400
+        assert c.put("/api/auth/phone", json={"phone": ""}).json()["phone"] is None

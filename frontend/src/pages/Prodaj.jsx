@@ -1,5 +1,6 @@
 import { useState } from "react";
 import css from "../styles/pages/prodaj.css?inline";
+import { LinkPhone, LockedEmail, SignInToSend } from "../components/FormAccount.jsx";
 import Footer from "../components/Footer.jsx";
 import Header from "../components/Header.jsx";
 import Mark from "../components/Mark.jsx";
@@ -7,6 +8,7 @@ import PageLoader from "../components/PageLoader.jsx";
 import Select from "../components/Select.jsx";
 import TLink from "../components/TLink.jsx";
 import { api } from "../lib/api.js";
+import { useAuth } from "../lib/auth.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 const opts = (a) => a.map((t) => ({ value: t, label: t }));
@@ -16,10 +18,12 @@ const MUN = opts(["Stari Grad", "Centar", "Novo Sarajevo", "Novi Grad", "Ilidža
 
 export default function Prodaj() {
   usePageStyle(css, "Prodaj — Adresa");
+  const { user, ready } = useAuth();
   const [want, setWant] = useState("Prodati");
   const [tip, setTip] = useState("Stan");
   const [mun, setMun] = useState("Stari Grad");
   const [sent, setSent] = useState(false);
+  const [sentPhone, setSentPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -27,13 +31,14 @@ export default function Prodaj() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const price = f.get("price").trim();
+    const phone = f.get("phone").trim();
     setBusy(true); setError("");
     try {
       await api.post("/api/leads", {
-        source: "Prodaj", name: f.get("name").trim(),
-        contact: `${f.get("email").trim()} / ${f.get("phone").trim()}`,
+        source: "Prodaj", name: f.get("name").trim(), phone,  // the email is the account's (server side)
         info: `${want} · ${tip}, ${mun}, ${f.get("m2")} m², ${f.get("rooms")} soba` + (price ? `, očekivano ${price} KM` : ""),
       });
+      setSentPhone(phone);
       setSent(true);
     } catch (err) {
       setError(err.message);
@@ -133,6 +138,8 @@ export default function Prodaj() {
           </div>
           <div className="form-card">
             <h2>Tvoja nekretnina</h2>
+            {ready && !user && <SignInToSend next="/prodaj#forma" />}
+            {user && (
             <form id="prodajForm" onSubmit={submit} style={sent ? { display: "none" } : undefined}>
               <div className="form-row">
                 <div className="form-field">
@@ -164,26 +171,25 @@ export default function Prodaj() {
               </div>
               <div className="form-field">
                 <label htmlFor="pName">Ime i prezime</label>
-                <input id="pName" name="name" type="text" required autoComplete="name" />
+                <input id="pName" name="name" type="text" required autoComplete="name" defaultValue={user.name || ""} />
               </div>
               <div className="form-row">
-                <div className="form-field">
-                  <label htmlFor="pMail">Email</label>
-                  <input id="pMail" name="email" type="email" required autoComplete="email" />
-                </div>
+                <LockedEmail id="pMail" />
                 <div className="form-field">
                   <label htmlFor="pPhone">Telefon</label>
-                  <input id="pPhone" name="phone" type="tel" required autoComplete="tel" />
+                  <input id="pPhone" name="phone" type="tel" required autoComplete="tel" defaultValue={user.phone || ""} />
                 </div>
               </div>
               <button className="form-submit" type="submit" disabled={busy}>Pošalji →</button>
               {error && <p className="form-note form-error">{error}</p>}
               <p className="form-note">Javimo se u roku od 24 sata. Vidik i procjena su besplatni.</p>
             </form>
+            )}
             <div className={"success" + (sent ? " show" : "")} id="prodajSuccess">
               <Mark />
               <h3>Zahtjev primljen</h3>
               <p>Hvala! Javimo se u roku od 24 sata da dogovorimo Vidik termin.</p>
+              {sent && <LinkPhone phone={sentPhone} />}
             </div>
           </div>
         </div>

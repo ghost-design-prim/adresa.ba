@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..core.auth import admin_only, optional_user
+from ..core.auth import admin_only, current_user, optional_user
 from ..core.database import get_db
 from ..core.ratelimit import RateLimit, client_ip
 from ..models import User
@@ -23,8 +23,9 @@ def slots(db: Session = Depends(get_db)):
 
 
 @router.post("/viewings", response_model=ViewingCreated, status_code=201)
-def book(data: ViewingIn, request: Request, user: User | None = Depends(optional_user),
-         db: Session = Depends(get_db)):
+def book(data: ViewingIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Signed-in users only (401 otherwise). Viewings booked earlier without an account can still be
+    seen and cancelled with their token (below)."""
     if not booking_limit.allow(client_ip(request)):
         raise HTTPException(429, "Previše pokušaja. Pokušaj ponovo za nekoliko minuta.")
     return service.book(db, data, user)

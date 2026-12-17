@@ -176,3 +176,25 @@
     body{animation:page-in .3s ease;}
   }
 
+
+  /* ---------- phone number ---------- */
+  .acc-phone .acc-v{display:flex;align-items:center;gap:10px;}
+  .acc-empty{font-weight:500;color:var(--pepeo);}
+  .acc-phone .set-ok{margin-left:0;}
+  .acc-edit{background:transparent;border:1px solid var(--line);color:var(--bakar);font-weight:600;font-size:12.5px;padding:5px 12px;border-radius:100px;cursor:pointer;transition:border-color .15s ease;}
+  .acc-edit:hover{border-color:var(--bakar);}
+  .acc-edit:focus-visible{outline:2px solid var(--bakar);outline-offset:2px;}
+  .acc-phone-form{flex-direction:column;align-items:stretch;gap:8px;}
+  .acc-phone-form .acc-k{align-self:flex-start;}
+  .phone-edit input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-family:'Inter',sans-serif;font-size:14px;color:var(--ink);transition:border-color .15s ease, background-color .45s ease, color .45s ease;}
+  .phone-edit input:focus-visible{outline:none;border-color:var(--bakar);}
+  .phone-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+  .phone-btns button{border-radius:100px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s ease, border-color .15s ease, color .15s ease;}
+  .phone-save{background:var(--bakar);color:var(--kajmak);border:1px solid var(--bakar);}
+  .phone-save:hover{background:var(--bakar-dark);}
+  .phone-cancel{background:transparent;color:var(--sub-ink);border:1px solid var(--line);}
+  .phone-cancel:hover{border-color:var(--bakar);}
+  .phone-remove{background:transparent;color:var(--sub-ink);border:1px solid var(--line);margin-left:auto;}
+  .phone-remove:hover{border-color:#a4442c;color:#a4442c;}
+  .phone-err{font-size:12.5px;color:#a4442c;margin:8px 0 0;}
+  .acc-row.acc-phone-form{border-top:1px solid var(--line);padding-top:9px;}  /* a <form>, so :first-of-type above would drop its line */

@@ -1,13 +1,19 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Lead, Listing
+from ..models import Lead, Listing, User
 from ..schemas import LeadIn
-from .errors import NotFound
+from .errors import Invalid, NotFound
+from .viewings import phone_key
 
 
-def create_lead(db: Session, data: LeadIn) -> Lead:
-    lead = Lead(source=data.source, name=data.name.strip(), contact=data.contact.strip(), info=data.info.strip())
+def create_lead(db: Session, data: LeadIn, user: User) -> Lead:
+    """Only signed-in users send messages. The email is the account's, whatever the form says."""
+    phone = data.phone.strip()
+    if len(phone_key(phone)) < 6:
+        raise Invalid("Upiši ispravan broj telefona.")
+    lead = Lead(source=data.source, user_id=user.id, name=data.name.strip(), contact=f"{user.email} / {phone}",
+                info=data.info.strip())
     if data.listing_id is not None:
         listing = db.get(Listing, data.listing_id)
         if listing:

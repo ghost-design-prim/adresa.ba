@@ -1,31 +1,37 @@
 import { useState } from "react";
 import css from "../styles/pages/kontakt.css?inline";
+import { LinkPhone, LockedEmail, SignInToSend } from "../components/FormAccount.jsx";
 import Footer from "../components/Footer.jsx";
 import Header from "../components/Header.jsx";
 import Mark from "../components/Mark.jsx";
 import PageLoader from "../components/PageLoader.jsx";
 import Select from "../components/Select.jsx";
 import { api } from "../lib/api.js";
+import { useAuth } from "../lib/auth.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 const TOPICS = ["Kupovina", "Prodaja", "Saradnja", "Ostalo"].map((t) => ({ value: t, label: t }));
 
 export default function Kontakt() {
   usePageStyle(css, "Kontakt — Adresa");
+  const { user, ready } = useAuth();
   const [topic, setTopic] = useState("Kupovina");
   const [sent, setSent] = useState(false);
+  const [sentPhone, setSentPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const submit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const phone = f.get("phone").trim();
     setBusy(true); setError("");
     try {
       await api.post("/api/leads", {
-        source: "Kontakt", name: f.get("name").trim(), contact: f.get("phone").trim(),
+        source: "Kontakt", name: f.get("name").trim(), phone,  // the email is the account's (server side)
         info: `${topic} — ${f.get("msg").trim()}`,
       });
+      setSentPhone(phone);
       setSent(true);
     } catch (err) {
       setError(err.message);
@@ -77,14 +83,17 @@ export default function Kontakt() {
 
           <div className="form-card">
             <h2>Pošalji poruku</h2>
+            {ready && !user && <SignInToSend next="/kontakt" />}
+            {user && (
             <form id="contactForm" onSubmit={submit} style={sent ? { display: "none" } : undefined}>
               <div className="form-field">
                 <label htmlFor="cName">Ime i prezime</label>
-                <input id="cName" name="name" type="text" required autoComplete="name" />
+                <input id="cName" name="name" type="text" required autoComplete="name" defaultValue={user.name || ""} />
               </div>
+              <LockedEmail id="cMail" />
               <div className="form-field">
                 <label htmlFor="cPhone">Telefon</label>
-                <input id="cPhone" name="phone" type="tel" required autoComplete="tel" placeholder="+387 6x xxx xxx" />
+                <input id="cPhone" name="phone" type="tel" required autoComplete="tel" placeholder="+387 6x xxx xxx" defaultValue={user.phone || ""} />
               </div>
               <div className="form-field">
                 <label htmlFor="cTopic">Tema</label>
@@ -98,10 +107,12 @@ export default function Kontakt() {
               {error && <p className="form-note form-error">{error}</p>}
               <p className="form-note">Odgovaramo u roku od 24 sata.</p>
             </form>
+            )}
             <div className={"success" + (sent ? " show" : "")} id="contactSuccess">
               <Mark />
               <h3>Poruka primljena</h3>
               <p>Hvala! Javit ćemo se u roku od 24 sata.</p>
+              {sent && <LinkPhone phone={sentPhone} />}
             </div>
           </div>
 

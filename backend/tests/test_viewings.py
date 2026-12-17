@@ -1,6 +1,20 @@
+import pytest
+
 from .conftest import make_client, needs_db, sign_in
 
 pytestmark = needs_db
+
+
+@pytest.fixture(scope="module")
+def guest(client):
+    """Not signed in (the module's `client` is signed in below, since booking needs an account)."""
+    with make_client() as c:
+        yield c
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _signed_in(client):
+    sign_in(client, "kupac@example.com", "Kupac")
 
 
 def _free(c):
@@ -14,6 +28,10 @@ def _book(c, slot, listing_id=1, phone="061 111 222", name="Kupac"):
     return c.post("/api/viewings", json={"listing_id": listing_id, "starts_at": slot, "name": name, "phone": phone})
 
 
+def test_visitor_must_sign_in_to_book(client, guest):
+    assert _book(guest, _free(client)[0]).status_code == 401
+
+
 def test_book_and_cancel_with_token(client):
     free = _free(client)
     r = _book(client, free[0])
@@ -22,6 +40,7 @@ def test_book_and_cancel_with_token(client):
     assert v["listing_addr"] == "Logavina, Stari Grad" and v["token"]
     assert free[0] not in _free(client)
     with make_client() as other:
+        sign_in(other, "other@example.com")
         assert _book(other, free[0], listing_id=2, phone="062 999 888").status_code == 409  # taken
         assert other.post(f"/api/viewings/{v['id']}/cancel", json={"token": "wrong"}).status_code == 404
     mine = client.post("/api/viewings/mine", json={"tokens": [v["token"]]}).json()
