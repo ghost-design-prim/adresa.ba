@@ -75,6 +75,12 @@ body .glide-ring > .on{border-color:var(--line);}
 body .glide-ring > .on:hover{border-color:var(--bakar);}
 .thumbs.glide-ring > .glide{border-width:2px;border-radius:9px;box-shadow:none;}
 body .thumbs.glide-ring > .active{border-color:transparent;}
+/* nav: the top bar's current page, a soft copper tint that follows you from page to page */
+.glide-nav > .glide{background:#B85C341c;border-radius:100px;}
+body.dark .glide-nav > .glide{background:#B85C3433;}
+body .nav-links.glide-nav{gap:6px;align-items:center;}
+body .nav-links.glide-nav > a{padding:7px 12px;border-radius:100px;transition:opacity .2s ease, color .25s ease;}
+body .nav-links.glide-nav > a:focus-visible{outline:2px solid var(--bakar);outline-offset:2px;}
 .deal-btn,.theme-opt,.tab,.bk-day .d,.vw-cell .d{transition:color .25s ease !important;}
 
 /* ---------- skeleton handoff (components/Skeleton.jsx) ---------- */

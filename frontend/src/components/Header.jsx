@@ -1,3 +1,4 @@
+import Glide from "./Glide.jsx";
 import Mark from "./Mark.jsx";
 import ProfileMenu from "./ProfileMenu.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
@@ -30,6 +31,7 @@ export default function Header({ active, variant = "full", onBrandClick, brandRe
         )}
         {variant === "full" && (
           <nav className="nav-links">
+            <Glide active={active} kind="nav" memory="topbar" />
             {LINKS.map((l) => {
               if (l.key === active) return <a key={l.key} href="#" className="active" onClick={(e) => e.preventDefault()}>{l.label}</a>;
               if (l.key === "how" && howHref) return <a key={l.key} href={howHref}>{l.label}</a>;

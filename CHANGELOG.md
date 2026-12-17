@@ -8,7 +8,7 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 
 ### Added
 - Smoother interface: a pill that glides to the chosen option on every tab-like control (Kupovina/Najam,
-  theme, admin tabs, day pickers, gallery thumbnails); skeletons shaped like the real content while
+  theme, the top bar, admin tabs, day pickers, gallery thumbnails); skeletons shaped like the real content while
   anything loads, crossfading into it without a jump; dropdowns and the account menu grow out of the
   button that opened them; the admin listing search widens when you click into it. All of it respects
   "reduce motion".
@@ -54,6 +54,8 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 - The backend sends the security headers too, not only Caddy.
 
 ### Fixed
+- On the homepage, the dark intro curtain came back for a moment after lifting and then faded out
+  (a dark flash before the page). It now stays gone once it has lifted.
 - The admin page's loader played, vanished for a moment (a dark flash in the dark theme) and played
   again: it was mounted afresh for each sign-in state. It now plays once.
 - Full-height layouts use `svh`, so pages don't jump on phones when the browser bar hides.
