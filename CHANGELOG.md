@@ -18,6 +18,9 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
   its safety checks on Railway.
 
 ### Changed
+- The site's pages (`index.html`) are now sent with `Cache-Control: no-cache`, so browsers check for
+  a new version on every visit and a new deploy shows up right away. Build files under `/assets`
+  keep their one-year cache, since their names change with every build.
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD` are gone: the old admin site account is removed when the
   database is upgraded. Site accounts (saved listings, viewings) still use email and password.
 - Speed limits are counted in the database, so they hold across backend replicas.

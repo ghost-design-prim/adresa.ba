@@ -16,7 +16,12 @@
 
 (static_site) {
 	handle {
+		# file names under /assets change with every build, so they can be kept for a year;
+		# everything else (index.html above all) is checked with the server on every visit,
+		# so a new deploy shows up at once instead of the browser keeping the old page
+		@not_assets not path /assets/*
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		header @not_assets Cache-Control "no-cache"
 
 		root * /srv
 		try_files {path} /index.html
