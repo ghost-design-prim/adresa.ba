@@ -83,7 +83,7 @@
     box-shadow:0 18px 40px -18px #20191660;padding:6px;
     opacity:0;transform:scale(.96) translateY(-4px);transform-origin:top left;
     pointer-events:none;transition:opacity .16s ease, transform .16s cubic-bezier(.2,.9,.3,1.2), background-color .45s ease, border-color .45s ease;
-    max-height:min(304px,46vh);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+    max-height:min(304px,46vh);max-height:min(304px,46svh);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   }
   .dd.open .dd-panel{opacity:1;transform:scale(1) translateY(0);pointer-events:auto;}
   .dd.dd-up .dd-panel{top:auto;bottom:calc(100% + 8px);transform-origin:bottom left;}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { tick } from "../lib/sound.js";
+import useOrigin from "../lib/useOrigin.js";
 
 /**
  * The custom dropdown from the design (".dd"), as a React component.
@@ -13,6 +14,7 @@ export default function Select({ id, value, onChange, options, pill = false, onE
   const wrap = useRef(null);
   const btn = useRef(null);
   const panel = useRef(null);
+  useOrigin(open, btn, panel, wrap);
 
   useEffect(() => {
     if (!open) return;

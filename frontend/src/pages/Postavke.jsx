@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import css from "../styles/pages/postavke.css?inline";
 import Header from "../components/Header.jsx";
-import PageLoader from "../components/PageLoader.jsx";
 import TLink from "../components/TLink.jsx";
 import { api } from "../lib/api.js";
 import { useAuth } from "../lib/auth.jsx";
 import { useFavorites } from "../lib/favorites.jsx";
 import { ROLE_LABELS } from "../lib/staff.jsx";
 import { setThemeMode, themeMode } from "../lib/theme.js";
+import Glide from "../components/Glide.jsx";
+import { SkelKV } from "../components/Skeleton.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 const MODES = [["light", "Svijetla"], ["dark", "Tamna"], ["system", "Sistemska"]];
@@ -93,7 +94,6 @@ export default function Postavke() {
 
   return (
     <>
-      <PageLoader ready={ready} />
       <Header />
       <section className="page-hero">
         <div className="wrap">
@@ -106,7 +106,7 @@ export default function Postavke() {
         <div className="set-card">
           <h2>Račun</h2>
           <div id="accBody">
-            {user ? (
+            {!ready ? <SkelKV n={5} /> : user ? (
               <>
                 <div className="acc-row"><span className="acc-k">Ime</span><span className="acc-v">{user.name || "—"}</span></div>
                 <div className="acc-row"><span className="acc-k">Email</span><span className="acc-v">{user.email}</span></div>
@@ -127,6 +127,7 @@ export default function Postavke() {
         <div className="set-card">
           <h2>Izgled</h2>
           <div className="theme-seg" role="radiogroup" aria-label="Tema">
+            <Glide active={mode} />
             {MODES.map(([m, label]) => (
               <button key={m} className={"theme-opt" + (mode === m ? " on" : "")} data-theme={m} type="button"
                 role="radio" aria-checked={mode === m} onClick={() => { setThemeMode(m); setMode(m); }}>{label}</button>

@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/auth.jsx";
 import TLink, { useTransitionNav } from "./TLink.jsx";
+import useOrigin from "../lib/useOrigin.js";
 
 export default function ProfileMenu() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   const btn = useRef(null);
+  const menu = useRef(null);
+  useOrigin(open, btn, menu);
   const go = useTransitionNav();
 
   useEffect(() => {
@@ -32,7 +35,7 @@ export default function ProfileMenu() {
         </svg>
       </button>
       {user && (
-        <div className="ppro-menu" id="pProMenu" role="menu" aria-label="Profil meni">
+        <div ref={menu} className="ppro-menu" id="pProMenu" role="menu" aria-label="Profil meni">
           <div className="ppro-head">
             <p className="ppro-name">{user.name || "Profil"}</p>
             <p className="ppro-mail">{user.email}</p>

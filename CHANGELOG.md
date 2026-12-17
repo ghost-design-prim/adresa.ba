@@ -7,6 +7,14 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 ## [Unreleased]
 
 ### Added
+- Smoother interface: a pill that glides to the chosen option on every tab-like control (Kupovina/Najam,
+  theme, admin tabs, day pickers, gallery thumbnails); skeletons shaped like the real content while
+  anything loads, crossfading into it without a jump; dropdowns and the account menu grow out of the
+  button that opened them; the admin listing search widens when you click into it. All of it respects
+  "reduce motion".
+- Link previews: Open Graph and Twitter tags, a 1200×630 preview image (`og-image.png`), per-page
+  titles and descriptions (a listing's address and price on its page). Set `SITE_URL` at build time
+  if the site isn't on adresa.ba.
 - Every form (Prodaj, Kontakt, a message or a viewing on a listing) needs sign-in, checked by the
   server too. Visitors see **Prijavi se da pošalješ** with the Google button instead of the form.
   Signed-in users get their name, email and phone filled in. The email is locked to the account:
@@ -44,6 +52,11 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
 - Speed limits are counted in the database, so they hold across backend replicas.
 - Start-up (migrations, owner, signing secret, demo listings) runs one replica at a time.
 - The backend sends the security headers too, not only Caddy.
+
+### Fixed
+- The admin page's loader played, vanished for a moment (a dark flash in the dark theme) and played
+  again: it was mounted afresh for each sign-in state. It now plays once.
+- Full-height layouts use `svh`, so pages don't jump on phones when the browser bar hides.
 
 ## [0.1.0-beta] - 2026-12-08
 

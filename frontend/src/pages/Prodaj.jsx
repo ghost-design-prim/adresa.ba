@@ -9,6 +9,7 @@ import Select from "../components/Select.jsx";
 import TLink from "../components/TLink.jsx";
 import { api } from "../lib/api.js";
 import { useAuth } from "../lib/auth.jsx";
+import { SkelGate } from "../components/Skeleton.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 const opts = (a) => a.map((t) => ({ value: t, label: t }));
@@ -17,7 +18,7 @@ const TIP = opts(["Stan", "Kuća", "Poslovni prostor"]);
 const MUN = opts(["Stari Grad", "Centar", "Novo Sarajevo", "Novi Grad", "Ilidža", "Vogošća"]);
 
 export default function Prodaj() {
-  usePageStyle(css, "Prodaj — Adresa");
+  usePageStyle(css, "Prodaj — Adresa", "Prodaj ili izdaj nekretninu u Sarajevu uz profesionalne fotografije, fer procjenu cijene i jasnu proviziju.");
   const { user, ready } = useAuth();
   const [want, setWant] = useState("Prodati");
   const [tip, setTip] = useState("Stan");
@@ -138,6 +139,7 @@ export default function Prodaj() {
           </div>
           <div className="form-card">
             <h2>Tvoja nekretnina</h2>
+            {!ready && <SkelGate />}
             {ready && !user && <SignInToSend next="/prodaj#forma" />}
             {user && (
             <form id="prodajForm" onSubmit={submit} style={sent ? { display: "none" } : undefined}>

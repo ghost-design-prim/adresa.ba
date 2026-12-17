@@ -4,12 +4,12 @@ import css from "../styles/pages/prijava.css?inline";
 import GoogleButton, { SIGN_IN_ERRORS } from "../components/GoogleButton.jsx";
 import Header from "../components/Header.jsx";
 import Mark from "../components/Mark.jsx";
-import PageLoader from "../components/PageLoader.jsx";
 import TLink from "../components/TLink.jsx";
 import { photoUrl } from "../lib/api.js";
 import { useAuth } from "../lib/auth.jsx";
 import { useFavoriteListings, useFavorites } from "../lib/favorites.jsx";
 import { buildMeta, fmtPrice } from "../lib/format.js";
+import { SkelGate } from "../components/Skeleton.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 function FavList() {
@@ -50,7 +50,6 @@ export default function Prijava() {
 
   return (
     <>
-      <PageLoader ready={ready} />
       <Header variant="minimal" />
       <main className="auth-wrap">
         <div className="auth-card">
@@ -68,6 +67,7 @@ export default function Prijava() {
             </div>
           )}
 
+          {!ready && <SkelGate />}
           {ready && !user && (
             <div id="authForms" className="auth-google">
               <h2>Prijava</h2>

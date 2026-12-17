@@ -10,7 +10,7 @@ const RATE = 0.03;
 const fmt = (n) => Math.round(n).toLocaleString("de-DE") + " KM";
 
 export default function Provizija() {
-  usePageStyle(css, "Provizija — Adresa");
+  usePageStyle(css, "Provizija — Adresa", "Jedna provizija, bez sitnih slova i skrivenih troškova — koliko košta posao preko Adrese.");
   const [price, setPrice] = useState(245000);
   return (
     <>

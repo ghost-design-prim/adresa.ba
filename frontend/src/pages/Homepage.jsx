@@ -9,6 +9,8 @@ import TLink, { useTransitionNav } from "../components/TLink.jsx";
 import { api } from "../lib/api.js";
 import { navSound, revealSound } from "../lib/sound.js";
 import { LOC_OPTIONS, PRICE_RENT, PRICE_SALE, TYPE_OPTIONS } from "../lib/options.js";
+import Glide from "../components/Glide.jsx";
+import { Handoff, SkelCards } from "../components/Skeleton.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -124,6 +126,7 @@ export default function Homepage() {
           <h1>Fer cijena.<br /><em>Prava adresa.</em></h1>
           <p>Kupi, iznajmi ili prodaj nekretninu u Sarajevu — svaka fotografisana profesionalno, svaka cijena zagarantovana.</p>
           <div className="deal-toggle" role="tablist" aria-label="Vrsta oglasa">
+            <Glide active={deal} />
             {[["prodaja", "Kupovina"], ["najam", "Najam"]].map(([d, label]) => (
               <button key={d} type="button" className={"deal-btn" + (deal === d ? " on" : "")} aria-selected={deal === d}
                 onClick={() => setDeal(d)}>{label}</button>
@@ -183,12 +186,14 @@ export default function Homepage() {
             <h2>Istaknute nekretnine</h2>
             <TLink className="see-all" to="/pretraga">Sve nekretnine →</TLink>
           </div>
-          <div className="listing-grid">
-            {featured?.map((l) => <ListingCard key={l.id} listing={l} carousel={false} fav={false} />)}
-            {featured && !featured.length && (
-              <div className="empty-state"><p>Uskoro nove nekretnine.</p></div>
-            )}
-          </div>
+          <Handoff loading={featured === null} skeleton={<div className="listing-grid"><SkelCards n={4} /></div>}>
+            <div className="listing-grid">
+              {featured?.map((l) => <ListingCard key={l.id} listing={l} carousel={false} fav={false} />)}
+              {featured && !featured.length && (
+                <div className="empty-state"><p>Uskoro nove nekretnine.</p></div>
+              )}
+            </div>
+          </Handoff>
         </div>
       </section>
 

@@ -7,7 +7,7 @@ import TLink from "../components/TLink.jsx";
 import usePageStyle from "../lib/usePageStyle.js";
 
 export default function ONama() {
-  usePageStyle(css, "O nama — Adresa");
+  usePageStyle(css, "O nama — Adresa", "Adresa je agencija za nekretnine u Sarajevu: fer cijene, profesionalne fotografije i bez sukoba interesa.");
   return (
     <>
       <PageLoader />
