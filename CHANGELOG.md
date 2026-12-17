@@ -18,6 +18,8 @@ The plan from here to 1.0 is in [ROADMAP.md](ROADMAP.md).
   its safety checks on Railway.
 
 ### Changed
+- The backend listens on IPv6 as well as IPv4, so the frontend can reach it over Railway's private
+  network, which can be IPv6 only.
 - The site's pages (`index.html`) are now sent with `Cache-Control: no-cache`, so browsers check for
   a new version on every visit and a new deploy shows up right away. Build files under `/assets`
   keep their one-year cache, since their names change with every build.
